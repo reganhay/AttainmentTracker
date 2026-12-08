@@ -5,7 +5,7 @@ It lets PTs, DHTs and Guidance staff open the workbook, choose which
 department sheets to include, confirm each sheet's header row, and explore
 concerns linked by pupil across departments.
 
-**Status:** Stage 0 (foundations) is complete. See [PLAN.md](PLAN.md) for the full plan.
+**Status:** Stage 1 (open a workbook and choose sheets) is complete. See [PLAN.md](PLAN.md) for the full plan.
 
 ## Data protection
 
@@ -24,7 +24,10 @@ concerns linked by pupil across departments.
 
 1. Get `AttainmentDashboard.html` from a release (or build it: see below).
 2. Save it on the council device and double-click it to open it in your browser.
-3. Open the attainment-log workbook from your local or council drive. (Available from Stage 1.)
+3. Open the attainment-log workbook from your local or council drive (choose it, or drag it onto the page).
+4. Untick any sheets you don't need. Department sheets are found and ticked automatically;
+   instructions, lookup lists and class lists are left out. Use **Only my department** for one sheet.
+5. Continue. (Confirming each sheet's header row arrives in Stage 2.)
 
 ## Development
 
@@ -51,6 +54,7 @@ This creates a workbook with the real column layout and made-up pupils. It inclu
 - extra non-department sheets (Instructions, Lookups, Class List)
 - edge cases: a leading-zero candidate number, a candidate number stored as a number,
   blank rows, stray spaces, a name mismatch, a date typed as text, and a duplicate row
+- a hidden sheet (Lookups), as real logs often have
 
 The `data/` folder is git-ignored. The command prints an "answer key" (sheets, header rows, counts) for checking.
 

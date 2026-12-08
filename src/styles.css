@@ -23,9 +23,56 @@ main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
   background: var(--notice-bg); border-left: 4px solid var(--notice-border);
   padding: 0.75rem 1rem; border-radius: 4px; margin: 0 0 1.5rem;
 }
-.placeholder {
+
+/* ---- Stage 1: load workbook and choose sheets ---- */
+.card {
   background: var(--surface); padding: 1.25rem 1.5rem; border-radius: 6px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); margin-bottom: 1.5rem;
 }
-.placeholder h2 { margin-top: 0; font-size: 1.1rem; }
-.placeholder p { color: var(--muted); margin-bottom: 0; }
+.card h2 { margin-top: 0; font-size: 1.15rem; }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.dropzone {
+  display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+  padding: 2.25rem 1rem; border: 2px dashed #9aa6b8; border-radius: 8px;
+  cursor: pointer; text-align: center; background: #fafbfc;
+}
+.dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: #eef3fa; }
+#workbook-input:focus-visible + .dropzone { outline: 3px solid var(--accent); outline-offset: 2px; }
+.dropzone-main { font-weight: 600; color: var(--accent); font-size: 1.05rem; }
+.dropzone-sub { color: var(--muted); }
+.status:empty { display: none; }
+.error, .warning { padding: 0.6rem 0.9rem; border-radius: 4px; }
+.error { background: #fdecea; border-left: 4px solid #b3261e; }
+.warning { background: #fff6e0; border-left: 4px solid #a86b00; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; margin: 1rem 0; }
+.toolbar-group { display: inline-flex; gap: 0.5rem; align-items: center; }
+button, select { font: inherit; }
+select { padding: 0.3rem 0.4rem; }
+button { padding: 0.4rem 0.9rem; border-radius: 4px; border: 1px solid var(--accent); cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+button.primary { background: var(--accent); color: #fff; }
+button.secondary { background: #fff; color: var(--accent); }
+button.link { border: none; background: none; color: var(--accent); text-decoration: underline; padding: 0; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.table-wrap { overflow-x: auto; }
+table.sheets { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+table.sheets th, table.sheets td { padding: 0.45rem 0.6rem; border-bottom: 1px solid #e2e6ec; text-align: left; vertical-align: middle; }
+table.sheets thead th { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
+table.sheets tbody th { font-weight: 600; }
+table.sheets td.num { white-space: nowrap; }
+table.sheets td.check { width: 4rem; text-align: center; }
+table.sheets input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
+table.sheets tr.excluded th, table.sheets tr.excluded td:not(.check) { color: var(--muted); }
+.title-cell { max-width: 28rem; }
+.badge { display: inline-block; font-size: 0.75rem; padding: 0.1rem 0.45rem; border-radius: 999px; margin-left: 0.4rem; white-space: nowrap; font-weight: 600; }
+td > .badge:first-child { margin-left: 0; }
+.badge-dept { background: #e3eefb; color: #174a85; }
+.badge-other { background: #eceef1; color: #4a5260; }
+.badge-hidden { background: #fff1d6; color: #7a4d00; }
+.actions { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; margin-top: 1rem; }

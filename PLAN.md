@@ -124,7 +124,7 @@ Each stage ends with something working that can be demonstrated and tested using
 - Vite + `vite-plugin-singlefile` build → `dist/AttainmentDashboard.html`. The CSP is added at build time.
 - 27 unit tests (Vitest) and 3 browser tests (Playwright). The browser tests check: no network requests, no storage, the file is self-contained, and the CSP blocks fetch/XHR/beacon/image requests.
 
-### Stage 1: Load the workbook and choose sheets
+### Stage 1: Load the workbook and choose sheets ✅ complete (2026-12-08)
 - File picker plus drag-and-drop. The file is read into memory only.
 - Lists every sheet with its row count and title cell (row 1), plus a **hidden-sheet** indicator if the reader library exposes it (to check in Stage 1).
 - **Non-department sheets** (lookup lists, instructions, etc.) are detected automatically and **excluded by default**. A sheet counts as a department sheet only if it has a row containing the expected column headers. The user can override either way.
@@ -132,6 +132,15 @@ Each stage ends with something working that can be demonstrated and tested using
 - Clear on-screen notice: *"Data stays on this device and is cleared when you close this window."*
 
 **Done when:** a synthetic workbook loads and the user can exclude sheets. Unit tests cover the sheet listing.
+
+**Delivered:**
+- `src/ingest/`: tolerant header matching (`columns.js`), sheet summaries and selection helpers (`sheets.js`), hidden-sheet detection (`workbookInfo.js`) and file loading with friendly errors (`loadWorkbook.js`).
+- A sheet is a **department sheet** when one of its first 30 rows has the Candidate Number column and at least 9 of the 13 expected columns. Lookup lists and class lists share a few column names but never pass.
+- **Hidden sheets:** read-excel-file does not expose them, so the app reads `xl/workbook.xml` itself with `fflate` (already used inside read-excel-file; now a direct, pinned dependency). Hidden and "very hidden" sheets get a *Hidden* badge.
+- The sheet picker shows each sheet's type, suggested header row, row count and title, with "Select all departments" and "Only my department". Ticking a non-department sheet shows a warning. "Close this file" clears everything.
+- Friendly errors for .xls, .csv, other files, and damaged or password-protected workbooks.
+- The generator now hides the `Lookups` sheet (`--no-hidden-sheets` to turn off) and lists `hiddenSheets` in its answer key.
+- 18 new unit tests and 5 new browser tests (file picker, drag and drop, overrides, hidden badge, errors, keyboard focus). The browser tests also confirm no network requests, errors or storage while a workbook is open.
 
 ### Stage 2: Header row identification and validation (per sheet)
 - For each included sheet, show a preview of the first ~15 rows, with **names masked** by default.
@@ -223,3 +232,4 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 | 2026-12-08 | Q9: The supplied fake workbook may be committed as a test fixture (`tests/fixtures/attainment_log_FAKE.xlsx`). |
 | 2026-12-08 | Spreadsheet reader: **read-excel-file** (maintained, no audit findings), not SheetJS. The npm copy of SheetJS is outdated, with known vulnerabilities, and its current version is only on SheetJS's own server, which this environment can't reach. **write-excel-file** (pinned 4.1.1, dev only) is used by the generator. |
 | 2026-12-08 | Charts library to be chosen in Stage 4 (it must be bundled, with no CDN). |
+| 2026-12-08 | Stage 1: hidden sheets are read from `xl/workbook.xml` with `fflate` (pinned 0.8.4), because read-excel-file does not report them. Department-sheet test: Candidate Number plus at least 9 of the 13 expected columns. |

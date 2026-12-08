@@ -12,6 +12,7 @@
  *   - extra non-department sheets (instructions, lookup lists, class list)
  *   - edge cases: leading-zero / numeric candidate numbers, blank rows,
  *     stray spaces, a name mismatch, a text date, a duplicate row
+ *   - hidden sheets (the Lookups sheet is hidden, as it often is in real logs)
  *
  * generateDataset() also returns an "answer key" so tests can check that the
  * dashboard finds the right header rows, sheets, pupils and counts.
@@ -19,11 +20,12 @@
  * CLI:
  *   node tools/make_fake_workbook.mjs [--out data/attainment_log_FAKE.xlsx]
  *       [--seed 1] [--departments 3] [--rows 100] [--pupils 80]
- *       [--no-extra-sheets] [--no-edge-cases]
+ *       [--no-extra-sheets] [--no-edge-cases] [--no-hidden-sheets]
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import writeExcelFile from 'write-excel-file/node';
 
 export const HEADERS = [
@@ -102,6 +104,7 @@ export function generateDataset({
   pupils = 80,
   headerRows = null, // optional array: header row (1-based) for each department sheet
   extraSheets = true,
+  hiddenSheets = ['Lookups'], // names of sheets to mark hidden in Excel
   edgeCases = true,
   year = 2026,
 } = {}) {
@@ -247,6 +250,7 @@ export function generateDataset({
   const sheetOrder = [...(others[0] ? [others[0]] : []), ...sheets, ...others.slice(1)];
 
   const pupilIds = new Set(concerns.map((c) => c.candidateNumber));
+  const hidden = sheetOrder.map((s) => s.name).filter((n) => hiddenSheets?.includes(n));
   return {
     seed,
     sheets: sheetOrder,
@@ -256,6 +260,7 @@ export function generateDataset({
       sheetNames: sheetOrder.map((s) => s.name),
       departmentSheets: sheets.map((s) => ({ name: s.name, headerRow: s.headerRow, rowCount: s.rows.length })),
       otherSheets: others.map((s) => s.name),
+      hiddenSheets: hidden,
       concernCount: concerns.length,
       pupilCount: pupilIds.size,
     },
@@ -301,8 +306,29 @@ export async function writeWorkbook(dataset, outPath) {
     columns: s.kind === 'department' ? HEADERS.map((h) => ({ width: Math.max(12, h.length + 2) })) : undefined,
   }));
   mkdirSync(dirname(resolve(outPath)), { recursive: true });
-  await writeExcelFile(parts).toFile(outPath);
+  let bytes = new Uint8Array(await writeExcelFile(parts).toBuffer());
+  if (dataset.answerKey.hiddenSheets?.length) bytes = hideSheets(bytes, dataset.answerKey.hiddenSheets);
+  writeFileSync(outPath, bytes);
   return outPath;
+}
+
+/**
+ * Mark sheets as hidden by adding state="hidden" to their <sheet> element in
+ * xl/workbook.xml (write-excel-file has no option for this).
+ */
+export function hideSheets(xlsxBytes, names) {
+  const files = unzipSync(xlsxBytes);
+  const esc = (n) => n.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  let xml = strFromU8(files['xl/workbook.xml']);
+  for (const name of names) {
+    const quoted = `name="${esc(name)}"`;
+    const at = xml.indexOf(quoted);
+    const start = at < 0 ? -1 : xml.lastIndexOf('<sheet ', at);
+    if (start < 0) throw new Error(`hideSheets: sheet not found: ${name}`);
+    xml = `${xml.slice(0, start)}<sheet state="hidden" ${xml.slice(start + 7)}`;
+  }
+  files['xl/workbook.xml'] = strToU8(xml);
+  return zipSync(files);
 }
 
 function parseArgs(argv) {
@@ -317,6 +343,7 @@ function parseArgs(argv) {
     else if (a === '--pupils') opts.pupils = Number(val());
     else if (a === '--no-extra-sheets') opts.extraSheets = false;
     else if (a === '--no-edge-cases') opts.edgeCases = false;
+    else if (a === '--no-hidden-sheets') opts.hiddenSheets = [];
     else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`Unknown option: ${a}`);
   }
@@ -326,7 +353,7 @@ function parseArgs(argv) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
-    console.log('Usage: node tools/make_fake_workbook.mjs [--out FILE] [--seed N] [--departments N] [--rows N] [--pupils N] [--no-extra-sheets] [--no-edge-cases]');
+    console.log('Usage: node tools/make_fake_workbook.mjs [--out FILE] [--seed N] [--departments N] [--rows N] [--pupils N] [--no-extra-sheets] [--no-edge-cases] [--no-hidden-sheets]');
     return;
   }
   if (!/FAKE/.test(opts.out)) throw new Error('Output file name must contain "FAKE" so it is never mistaken for real data.');
