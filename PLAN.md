@@ -24,8 +24,8 @@ These rules apply at every stage. A change that breaks one of them is not merged
 | P3 | The app **stores no personal data** itself. | Data is held **in memory only** while the dashboard is open. No localStorage, IndexedDB, cookies, cache files or logs. Closing the window clears it. |
 | P4 | Data is only accessed **through the dashboard**. | The app writes no intermediate or "cleaned" copies of the data. |
 | P5 | Saved **settings contain no personal data**. | The only thing that can be saved is a settings profile (excluded sheet names and header row numbers). It is checked before saving to confirm it holds no cell values. |
-| P6 | Exports are opt-in and limited. | Phase 1 has no export. Any later export (e.g. printing a pupil profile) is a deliberate, on-screen user action with a warning. |
-| P7 | Development and tests use **synthetic data only**. | A generator script builds fake workbooks in the same structure at test time. Real files and the supplied example file are not committed. |
+| P6 | Printing and exports are opt-in and limited. | Nothing is printed or exported automatically. Printing a pupil profile or table (Stage 5) is a deliberate on-screen action with a warning that the printout contains personal data. Nothing is written to disk by the app. |
+| P7 | Development and tests use **synthetic data only**. | Only clearly fake workbooks are allowed in the repo, and only in `tests/fixtures/` with `FAKE` in the file name (e.g. the supplied `attainment_log_FAKE.xlsx`). The generator script builds further fake workbooks. Real files are never committed. |
 
 ---
 
@@ -81,7 +81,7 @@ The example workbook (`attainment_log_FAKE.xlsx`, **not committed**) has one she
 - The source code lives in `src/`. A build step inlines it into one HTML file for distribution.
 - Tests: unit tests (Vitest) and end-to-end browser tests (Playwright) running against **synthetic** workbooks.
 
-*Alternative:* a Python + Streamlit app running on `localhost`. It is easier to extend with analysis, but it needs Python installed on each device, which council IT may not allow. See question Q1.
+**Confirmed (Q1):** Only some devices (the Technologies build) can run Python, and most users will only view the dashboard. So the dashboard must not need Python. The browser-only page works on every device. Python is used only as an optional development aid (e.g. the fake-data generator) on devices that have it, and never at runtime.
 
 **Proposed repository layout**
 
@@ -111,7 +111,7 @@ AttainmentTracker/
 Each stage ends with something working that can be demonstrated and tested using synthetic data only.
 
 ### Stage 0: Foundations and safeguards
-- Repo skeleton, README, licence, `.gitignore` (done).
+- Repo skeleton, README, licence, `.gitignore` (done). The supplied fake workbook is in `tests/fixtures/` (done).
 - Pre-commit hook and CI workflow that fail on any spreadsheet or data file, or on 9-digit numbers in committed text.
 - **Synthetic data generator**: builds workbooks with the same structure, a configurable number of sheets, **different header rows on each sheet**, extra title rows, blank rows, and edge cases (leading-zero candidate numbers, numeric-typed candidate numbers, blank PT Action, mismatched names).
 - Build tooling that produces one HTML file. CSP meta tag and a "no network" test.
@@ -121,7 +121,8 @@ Each stage ends with something working that can be demonstrated and tested using
 ### Stage 1: Load the workbook and choose sheets
 - File picker plus drag-and-drop. The file is read into memory only.
 - Lists every sheet with its row count and title cell (row 1), plus a **hidden-sheet** indicator.
-- The user **ticks the sheets to exclude** (or include). Shortcut buttons: "Select all" and "Only my department".
+- **Non-department sheets** (lookup lists, instructions, etc.) are detected automatically and **excluded by default**. A sheet counts as a department sheet only if it has a row containing the expected column headers. The user can override either way.
+- The user **ticks the sheets to exclude** (or include). Shortcut buttons: "Select all departments" and "Only my department". A department-only file (one sheet) works the same way.
 - Clear on-screen notice: *"Data stays on this device and is cleared when you close this window."*
 
 **Done when:** a synthetic workbook loads and the user can exclude sheets. Unit tests cover the sheet listing.
@@ -147,12 +148,19 @@ Each stage ends with something working that can be demonstrated and tested using
 Global filters at the top: Department, Subject, Level, Teacher, Concern type, Date range, Previous Concern.
 
 1. **Overview**: headline tiles (concerns, pupils, pupils in more than one department, awaiting PT action), concerns per week over time, concerns by department and type.
-2. **Departments / Subjects**: concerns by subject × concern type, by level, and by teacher. Teacher Action and PT Action breakdowns.
+2. **Departments / Subjects**: concerns by subject × concern type, by level, and by teacher. Teacher Action and PT Action breakdowns. Underneath sits a **whole-sheet table** of every concern row, **including Additional Teacher Notes and Additional PT Notes**. It is sortable, filterable and searchable, and long notes expand on click.
 3. **Pupils**: searchable table of pupils sorted by concern count, with the departments involved. Highlights pupils with concerns in **three or more departments** or repeat concerns.
-4. **Pupil profile** (the "linked" view): every concern for one pupil across all departments as a timeline, with teacher and PT actions and notes.
+4. **Pupil profile** (the "linked" view): every concern for one pupil across all departments as a timeline. It shows teacher and PT actions and **both notes columns in full**.
 5. **Follow-up list**: concerns with **no PT Action**, oldest first.
 
-- Privacy toggle: **mask names** (show initials or candidate number only) for screen sharing or projecting.
+- Privacy toggle: **mask names** (show initials or candidate number only) and **hide notes**, for screen sharing or projecting.
+- The dashboard works the same whether it is given the whole-school file (filtered by department) or a department-only file.
+
+**Proposed build order** (Q8 was undecided; this can be changed after the first demo):
+1. Overview, plus the Department filter, which DHTs, PTs and Guidance all need first.
+2. Pupil list and pupil profile: the main reason for linking the sheets.
+3. Follow-up list (awaiting PT action).
+4. Departments / Subjects breakdowns and the whole-sheet table.
 
 **Done when:** all views work on synthetic data. Playwright end-to-end tests cover the full journey: load, exclude sheets, confirm headers, filter, open a pupil profile.
 
@@ -166,9 +174,13 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 - Data-protection notes for the school DPO: what the tool does and doesn't do with data, supporting a DPIA if one is needed.
 - Pilot with one department, gather feedback, then roll out school-wide.
 
+### Stage 5b: Print / export (confirmed as a likely need, Q6)
+- **Print pupil profile** for Guidance meetings, and **print filtered table**. Both use the browser's print dialog, with a personal-data watermark and footer.
+- Aggregate-only summary (counts, no names) for reports.
+- Every print or export is a deliberate user action with a warning (rule P6).
+
 ### Possible later stages (not committed)
 - Compare two snapshots of the log (e.g. term 1 vs term 2).
-- Aggregate-only export (counts, no names) for reports.
 - Configurable category lists for each school year.
 
 ---
@@ -186,20 +198,20 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 
 ## 7. Open questions
 
-Answers will be moved into the Decisions log below.
-
-1. **Platform:** Can council devices run Python, or should this be a no-install, browser-only tool (recommended)? Which browser is standard (Edge or Chrome)?
-2. **Who uses it:** PTs, DHTs, Guidance, or all staff? Does each user load the whole-school file, or only their own copy?
-3. **Columns:** Are the column names exactly the same on every sheet (only the header row position differs), or do some departments add, rename or reorder columns?
-4. **Other sheets:** Are there non-department sheets in the real file (e.g. lookup lists, instructions, a pupil list) that should be excluded by default?
-5. **Notes:** Should the free-text notes columns appear in the dashboard, or be hidden behind a click (they may contain sensitive detail)?
-6. **Exports and printing:** Is any export or print needed (e.g. a pupil profile for a Guidance meeting), or should the tool be view-only?
-7. **Saved settings:** Is saving a profile (sheet choices and header rows, no pupil data) useful, or should the user choose every time?
-8. **Priority views:** Which dashboard views matter most for the first release?
-9. **Fake example file:** It may not be committed. Is it acceptable to commit generated synthetic data, or should test data only ever be created at test time?
+- Which dashboard views matter most? A proposed order is in Stage 4; review it after the first demo.
+- What should print layouts contain (which fields go on a printed pupil profile)?
 
 ## 8. Decisions log
 
 | Date | Decision |
 |---|---|
 | 2026-12-08 | Pupil data is never committed. Synthetic data only in the repo and tests. |
+| 2026-12-08 | Q1: Most users have no Python, so the dashboard is a **browser-only single HTML file**. Python is optional and for development only. |
+| 2026-12-08 | Q2: Users are PTs, DHTs and Guidance, mostly on a whole-school view. Support a **department filter** and **department-only files**. |
+| 2026-12-08 | Q3: Column names are identical on every sheet; only the header row position varies. Column mapping is only a fallback. |
+| 2026-12-08 | Q4: Real files contain non-department sheets. **Auto-detect them and exclude by default.** |
+| 2026-12-08 | Q5: Notes columns **are shown**, in the pupil profile and in whole-sheet tables. A "hide notes" toggle is available for projecting. |
+| 2026-12-08 | Q6: Print/export is a likely need. Added as **Stage 5b**, with warnings. |
+| 2026-12-08 | Q7: Settings profiles will be saved (no pupil data). |
+| 2026-12-08 | Q8: Priorities undecided. Using the proposed build order in Stage 4. |
+| 2026-12-08 | Q9: The supplied fake workbook may be committed as a test fixture (`tests/fixtures/attainment_log_FAKE.xlsx`). |

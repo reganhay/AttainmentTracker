@@ -30,3 +30,6 @@ __pycache__/
 Thumbs.db
 test-results/
 playwright-report/
+
+# Exception: clearly fake fixtures only (name must contain FAKE)
+!tests/fixtures/*FAKE*.xlsx
