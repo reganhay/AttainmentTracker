@@ -15,9 +15,11 @@ let onlyChoice = null;
  *   onChange: (sheets: any[]) => void,
  *   onContinue: () => void,
  *   onReset: () => void,
+ *   onProfileFile: (file: File) => void,
+ *   profileError: string|null,
  * }} opts
  */
-export function renderSheetPicker({ fileName, sheets, onChange, onContinue, onReset }) {
+export function renderSheetPicker({ fileName, sheets, onChange, onContinue, onReset, onProfileFile, profileError }) {
   const departments = sheets.filter((s) => s.isDepartment);
   const chosen = includedSheets(sheets);
 
@@ -66,6 +68,8 @@ export function renderSheetPicker({ fileName, sheets, onChange, onContinue, onRe
     h('p', { class: 'muted' },
       'Untick any sheet you don\'t need. Sheets that are not attainment logs (instructions, lookup lists, class lists) are left out automatically; tick one to include it anyway.'),
 
+    profileControl(onProfileFile, profileError),
+
     h('div', { class: 'toolbar', role: 'group', 'aria-label': 'Quick selection' },
       h('button', { type: 'button', id: 'select-all-depts', class: 'secondary', onclick: () => onChange(selectAllDepartments(sheets)), disabled: departments.length === 0 }, 'Select all departments'),
       h('span', { class: 'toolbar-group' },
@@ -102,5 +106,22 @@ export function renderSheetPicker({ fileName, sheets, onChange, onContinue, onRe
       h('button', { type: 'button', class: 'primary', disabled: chosen.length === 0, onclick: onContinue, 'data-testid': 'continue' },
         chosen.length === 0 ? 'Choose at least one sheet' : `Continue with ${chosen.length} sheet${chosen.length === 1 ? '' : 's'}`),
     ),
+  );
+}
+
+function profileControl(onProfileFile, error) {
+  const input = h('input', {
+    type: 'file', id: 'profile-input', accept: '.json,application/json', class: 'visually-hidden', 'data-testid': 'profile-input',
+    onchange: () => {
+      const file = input.files?.[0];
+      input.value = '';
+      if (file) onProfileFile(file);
+    },
+  });
+  return h('div', { class: 'profile-box' },
+    input,
+    h('label', { for: 'profile-input', class: 'button-like secondary' }, 'Load settings profile…'),
+    h('span', { class: 'muted small' }, 'Used this workbook before? Load your saved settings to choose sheets and header rows in one step.'),
+    error ? h('p', { class: 'error', role: 'alert', 'data-testid': 'profile-error' }, error) : null,
   );
 }

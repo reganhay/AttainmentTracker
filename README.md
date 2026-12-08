@@ -5,7 +5,7 @@ It lets PTs, DHTs and Guidance staff open the workbook, choose which
 department sheets to include, confirm each sheet's header row, and explore
 concerns linked by pupil across departments.
 
-**Status:** Stage 1 (open a workbook and choose sheets) is complete. See [PLAN.md](PLAN.md) for the full plan.
+**Status:** Stage 2 (confirm header rows and check the data) is complete. See [PLAN.md](PLAN.md) for the full plan.
 
 ## Data protection
 
@@ -27,7 +27,12 @@ concerns linked by pupil across departments.
 3. Open the attainment-log workbook from your local or council drive (choose it, or drag it onto the page).
 4. Untick any sheets you don't need. Department sheets are found and ticked automatically;
    instructions, lookup lists and class lists are left out. Use **Only my department** for one sheet.
-5. Continue. (Confirming each sheet's header row arrives in Stage 2.)
+5. Continue, then check each sheet's **header row** (the highlighted row with the column headings).
+   Choose a different row if needed and fix any column in the drop-downs. Read the **data check**
+   for problems such as missing candidate numbers or unreadable dates. Names stay hidden unless you tick **Show names**.
+6. Optionally **Save settings profile**. Next time, use **Load settings profile…** on the sheet screen
+   to choose the same sheets and header rows in one step. The profile file holds sheet names,
+   row numbers and column letters only: no pupil data.
 
 ## Development
 

@@ -59,7 +59,8 @@ test('loads the fixture with the file picker and lists its sheets', async ({ pag
   await expect(page.getByTestId('only-select')).toHaveValue('Languages');
 
   await page.getByTestId('continue').click();
-  await expect(page.getByTestId('chosen-sheets')).toHaveText('Languages (header row 3 suggested)');
+  await expect(page.getByTestId('sheet-tab')).toHaveCount(1);
+  await expect(page.getByTestId('sheet-tab')).toContainText('Languages');
   await check();
 });
 

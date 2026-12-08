@@ -142,7 +142,7 @@ Each stage ends with something working that can be demonstrated and tested using
 - The generator now hides the `Lookups` sheet (`--no-hidden-sheets` to turn off) and lists `hiddenSheets` in its answer key.
 - 18 new unit tests and 5 new browser tests (file picker, drag and drop, overrides, hidden badge, errors, keyboard focus). The browser tests also confirm no network requests, errors or storage while a workbook is open.
 
-### Stage 2: Header row identification and validation (per sheet)
+### Stage 2: Header row identification and validation (per sheet) ✅ complete (2026-12-08)
 - For each included sheet, show a preview of the first ~15 rows, with **names masked** by default.
 - **Auto-suggest** the header row: the first row whose cells match the expected column names (e.g. contains "Candidate Number"). The user **confirms or picks a different row** by clicking it.
 - Column matching is tolerant: ignores case, extra spaces and suffixes like "(Double click cell)". If an expected column is missing, the user maps it from a drop-down.
@@ -150,6 +150,15 @@ Each stage ends with something working that can be demonstrated and tested using
 - Optional: save a **settings profile** (sheet exclusions, header rows, column mappings) as a small file with **no pupil data**, so next time it is one click.
 
 **Done when:** sheets with different header rows load correctly. Header detection is unit-tested, including tricky cases.
+
+**Delivered:**
+- `src/ingest/headers.js`: header-row suggestion, column mapping, column letters. The first row that passes the department test is suggested with confidence. For a sheet ticked by hand, the row with the most recognised headings is offered as a weaker hint. A sheet with no header row asks the user to pick one.
+- `src/ingest/values.js`: candidate numbers (text, numbers, lost leading zeros restored), dates (real, UK text `dd/mm/yyyy`, ISO, Excel serial numbers; US order rejected) and known category values. Stage 3 reuses these.
+- `src/ingest/validate.js`: the data check for each sheet: rows read, blank rows skipped, missing columns, candidate-number problems, missing or unreadable dates, and unexpected category values. It reports **Excel row numbers and counts only**, never names or numbers.
+- Header screen (`src/views/headerStep.js`): one tab per sheet with its status. Preview of the first 15 rows (more on request), with **Known As and Surname masked** unless "Show names" is ticked. Choose the header row with a radio button or by clicking the row. Every expected column has a drop-down to correct or remove its mapping. Candidate Number is required. Each sheet is confirmed on its own, or "Confirm all suggested rows" confirms the confident ones (sheets ticked by hand must be confirmed individually). Changing a row or mapping un-confirms the sheet.
+- **Settings profiles** (`src/settings/profile.js`, rule P5): saved as `attainment-dashboard-settings.json` through the browser's normal download. A profile holds only sheet names, included true/false, header row numbers and column **letters**, not even header text. A strict check runs before saving and when loading, and rejects unknown fields, non-letter columns, bad row numbers and any 9-digit sequence. On loading, a saved header row is confirmed only if it still looks like a header row. Otherwise the sheet is flagged for checking. New sheets and sheets that have gone are listed.
+- After all sheets are confirmed, a "Ready" screen shows the number of concern rows. Stages 3–4 take over from there.
+- 29 new unit tests (tricky header cases: shifted columns, instruction rows naming columns, lookup rows, a header on row 20, renamed columns, duplicates; values; validation; profiles) and 4 new browser tests (masking, confirming, wrong row, mapping, hand-picked sheet, saving and reloading a profile, rejecting a bad profile).
 
 ### Stage 3: Data model and linking
 - Combine all included sheets into one in-memory table, adding `Department` (the sheet name) and a stable row id.
@@ -232,4 +241,5 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 | 2026-12-08 | Q9: The supplied fake workbook may be committed as a test fixture (`tests/fixtures/attainment_log_FAKE.xlsx`). |
 | 2026-12-08 | Spreadsheet reader: **read-excel-file** (maintained, no audit findings), not SheetJS. The npm copy of SheetJS is outdated, with known vulnerabilities, and its current version is only on SheetJS's own server, which this environment can't reach. **write-excel-file** (pinned 4.1.1, dev only) is used by the generator. |
 | 2026-12-08 | Charts library to be chosen in Stage 4 (it must be bundled, with no CDN). |
+| 2026-12-08 | Stage 2: profiles store column **letters**, not header text, so a profile can never carry a cell value. Dates typed as text are read in UK order (dd/mm/yyyy) only. A number stored with 7–8 digits is treated as a candidate number that lost its leading zero(s), and padded back to 9. |
 | 2026-12-08 | Stage 1: hidden sheets are read from `xl/workbook.xml` with `fflate` (pinned 0.8.4), because read-excel-file does not report them. Department-sheet test: Candidate Number plus at least 9 of the 13 expected columns. |
