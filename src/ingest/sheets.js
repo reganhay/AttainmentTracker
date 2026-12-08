@@ -3,9 +3,38 @@
  * Pure functions: they take sheet data already read into memory.
  */
 import { HEADER_SEARCH_ROWS, isDepartmentHeaderRow, matchHeaderRow } from './columns.js';
+import { isBlankCell, normaliseCandidateNumber } from './values.js';
 
-const isBlank = (v) => v == null || (typeof v === 'string' && v.trim() === '');
+const isBlank = isBlankCell;
 export const isBlankRow = (row) => !row || row.every(isBlank);
+
+/**
+ * Columns a teacher fills in when raising a concern. Subject, level, teacher
+ * and Previous Concern are left out: templates often fill those in advance,
+ * and names are often lookups from the candidate number.
+ */
+export const ENTRY_COLUMNS = ['concern', 'date', 'teacherAction', 'teacherNotes', 'ptAction', 'ptNotes'];
+
+/**
+ * What a row below the header is:
+ * - 'blank': nothing in it;
+ * - 'concern': it has a valid candidate number, so it is counted;
+ * - 'unlinked': something has been entered (a candidate number that isn't valid,
+ *   or a concern, date, action or notes) but there is no valid candidate number.
+ *   It is not counted, and its row number is listed so it can be fixed;
+ * - 'template': not blank, but nothing has been entered (e.g. a row prepared
+ *   with drop-downs and name lookups showing #N/A). Skipped.
+ * @param {unknown[]} row
+ * @param {Record<string, number|null>} mapping column key -> 0-based column
+ */
+export function rowKind(row, mapping) {
+  if (isBlankRow(row)) return 'blank';
+  const cell = (key) => (mapping[key] == null ? undefined : row[mapping[key]]);
+  const cn = cell('candidateNumber');
+  if (normaliseCandidateNumber(cn).value) return 'concern';
+  if (!isBlankCell(cn) || ENTRY_COLUMNS.some((k) => !isBlankCell(cell(k)))) return 'unlinked';
+  return 'template';
+}
 
 /** First non-blank cell of row 1, as text (the sheet's title). */
 export function sheetTitle(data) {
@@ -30,8 +59,10 @@ export function summariseSheet({ name, data, hidden = false }) {
   const headerIndex = findHeaderRow(rows);
   const isDepartment = headerIndex >= 0;
   const nonBlankRows = rows.filter((r) => !isBlankRow(r)).length;
+  // Concern rows only: blank and template rows (nothing entered yet) are not counted.
+  const mapping = isDepartment ? matchHeaderRow(rows[headerIndex]).matched : null;
   const dataRows = isDepartment
-    ? rows.slice(headerIndex + 1).filter((r) => !isBlankRow(r)).length
+    ? rows.slice(headerIndex + 1).filter((r) => rowKind(r, mapping) === 'concern').length
     : null;
   return {
     name,

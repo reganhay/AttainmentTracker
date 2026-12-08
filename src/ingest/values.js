@@ -47,6 +47,16 @@ function utcDate(y, m, d) {
  * @returns {{ date: Date, kind: 'date'|'text'|'serial' } | null} null if blank or not understood
  */
 export function parseDateCell(v) {
+  const r = parseAnyDate(v);
+  return r && plausibleDate(r.date) ? r : null;
+}
+
+/** Years a concern can be dated in. A typo such as 15/09/206 is outside them, so it is flagged, not charted. */
+export const MIN_YEAR = 2000;
+export const MAX_YEAR = 2099;
+const plausibleDate = (d) => d.getUTCFullYear() >= MIN_YEAR && d.getUTCFullYear() <= MAX_YEAR;
+
+function parseAnyDate(v) {
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : { date: v, kind: 'date' };
   if (typeof v === 'number') {
     if (v >= 20000 && v <= 80000) return { date: new Date(EXCEL_EPOCH + Math.floor(v) * DAY), kind: 'serial' };
@@ -97,4 +107,11 @@ export function canonicalCategory(key, v) {
   return KNOWN[key]?.get(normaliseCategory(v)) ?? null;
 }
 
-export const isBlankCell = (v) => v == null || (typeof v === 'string' && v.trim() === '');
+/**
+ * Formula error values such as #N/A. Template rows often hold lookups that
+ * show #N/A until a candidate number is typed; they count as empty.
+ */
+export const ERROR_VALUE = /^#(N\/A|REF!|VALUE!|NAME\?|DIV\/0!|NUM!|NULL!|ERROR!|SPILL!|CALC!)$/i;
+
+/** Empty: nothing, only spaces, or a formula error such as #N/A. */
+export const isBlankCell = (v) => v == null || (typeof v === 'string' && (v.trim() === '' || ERROR_VALUE.test(v.trim())));

@@ -55,9 +55,10 @@ describe('sheet summaries', () => {
     [],
     [null, null],
     HEADERS,
-    ['CN-1', 'A', 'B'],
+    [`1${'0'.repeat(7)}1`, 'A', 'B'],
     [null, '  '],
-    ['CN-2', 'C', 'D'],
+    [`1${'0'.repeat(7)}2`, 'C', 'D'],
+    [null, '#N/A', '#N/A'], // a template row: name lookups but no candidate number
   ];
 
   it('reads the title from the first non-blank cell of row 1', () => {
@@ -70,7 +71,7 @@ describe('sheet summaries', () => {
     expect(findHeaderRow(grid)).toBe(3);
     expect(summariseSheet({ name: 'Technologies', data: grid })).toEqual({
       name: 'Technologies', hidden: false, title: 'Technologies Attainment Log (FAKE DATA)',
-      isDepartment: true, headerRow: 4, matchedColumns: 13, nonBlankRows: 4, dataRows: 2,
+      isDepartment: true, headerRow: 4, matchedColumns: 13, nonBlankRows: 4, dataRows: 2, // the template row is not counted
     });
   });
 

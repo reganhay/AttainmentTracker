@@ -76,7 +76,7 @@ export function qualityFlags(concerns, pupils, { session = inferSession(concerns
     duplicates,
     outsideSession,
     future,
-    unlinked: concerns.filter((c) => !c.candidateNumber).map((c) => c.id),
+    unlinked: concerns.filter((c) => !c.candidateNumber).map((c) => c.id), // buildModel replaces this with the rows left out
     missingDates: concerns.filter((c) => c.dateIssue).map((c) => c.id),
   };
 }

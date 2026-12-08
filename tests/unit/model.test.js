@@ -109,7 +109,8 @@ describe('combineSheets and the pupil index', () => {
   const pupils = buildPupilIndex(concerns);
 
   it('combines the sheets in order, skipping blank rows, with Excel row numbers', () => {
-    expect(concerns.map((c) => c.id)).toEqual(['Technologies!4', 'Technologies!6', 'Technologies!7', 'Languages!4', 'Languages!5']);
+    // Languages row 5 has entries but no candidate number: it is listed by buildModel, not counted.
+    expect(concerns.map((c) => c.id)).toEqual(['Technologies!4', 'Technologies!6', 'Technologies!7', 'Languages!4']);
     expect(new Set(concerns.map((c) => c.id)).size).toBe(concerns.length);
   });
 
@@ -150,16 +151,21 @@ describe('data-quality flags', () => {
   });
 
   it('flags name mismatches, duplicates, dates outside the session, future dates and unlinked rows', () => {
-    const rows = combineSheets([sheet('A', [
+    const model = buildModel([sheet('A', [
       raw(),
       raw({ 1: 'Alexie' }),
       raw(), // exact copy of the first row
       raw({ 0: cn(3), 8: d(2025, 6, 30) }), // previous session
       raw({ 0: cn(4), 8: d(2026, 12, 20) }),
-      raw({ 0: 'abc' }),
+      raw({ 0: 'abc' }), // entries but no valid candidate number: listed, not counted
       raw({ 0: cn(5), 8: 'soon' }),
-    ])]);
-    const q = qualityFlags(rows, buildPupilIndex(rows), { today: d(2026, 12, 8) });
+      [null, '#N/A', '#N/A', null, null, null, null, null, null, null, null, null, null], // only #N/A lookups: counts as blank
+      [null, '#N/A', '#N/A', 'Computing', 'N5', 'A Teacher'], // template with pre-filled class details
+    ])], { today: d(2026, 12, 8) });
+    const q = model.quality;
+    expect(model.concerns).toHaveLength(6);
+    expect(q.templateRows).toBe(1);
+    expect(rowLabel(model, 'A!9')).toBe('A row 9');
     expect(q.session.label).toBe('2026–27');
     expect(q.nameMismatches).toEqual([{ candidateNumber: cn(1), variants: 2, rowIds: ['A!4', 'A!5', 'A!6'] }]);
     expect(q.duplicates).toEqual([{ id: 'A!6', duplicateOf: 'A!4' }]);

@@ -184,19 +184,21 @@ describe('validateSheet', () => {
       row({ 0: Number(cn(3)) }),                        // 3: stored as number (fine)
       row({ 0: 12345678 }),                             // 4: lost leading zero
       [],                                               // 5: blank
-      row({ 0: null }),                                 // 6: missing number
-      row({ 0: '1234' }),                               // 7: invalid number
+      row({ 0: null }),                                 // 6: missing number (entries, so listed, not counted)
+      row({ 0: '1234' }),                               // 7: invalid number (listed, not counted)
       row({ 8: '03/09/2026' }),                         // 8: text date (understood)
       row({ 8: null }),                                 // 9: missing date
       row({ 8: 'Sept' }),                               // 10: bad date
       row({ 4: 'S5', 11: null }),                       // 11: unknown level; blank PT action is fine
       row({ 4: 'S5', 7: 'Lateness' }),                  // 12
       [null, ' '],                                      // 13: blank
-      [],                                               // 14: trailing blank (not counted)
+      [null, '#N/A', '#N/A', null, null, 'A Teacher'],  // 14: template row (lookups, a pre-filled teacher)
+      [],                                               // 15: trailing blank (not counted)
     ];
     const r = validateSheet(data, 1, map);
-    expect(r.rowsRead).toBe(9);
-    expect(r.blankRowsSkipped).toBe(1);
+    expect(r.rowsRead).toBe(7);
+    expect(r.blankRowsSkipped).toBe(2);
+    expect(r.templateRowsSkipped).toBe(1);
     expect(r.candidate).toEqual({ storedAsNumber: 1, leadingZeroRestored: [4], missing: [6], invalid: [7] });
     expect(r.dates).toEqual({ real: 6, text: 1, serial: 0, missing: [9], invalid: [10] });
     expect(r.unknownValues).toEqual([

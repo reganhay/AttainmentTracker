@@ -5,7 +5,7 @@ It lets PTs, DHTs and Guidance staff open the workbook, choose which
 department sheets to include, confirm each sheet's header row, and explore
 concerns linked by pupil across departments.
 
-**Status:** Stage 6: release `1.0.0-pilot.1` is ready for a pilot with one department. See [PLAN.md](PLAN.md) for the full plan.
+**Status:** Stage 6: release `1.0.0-pilot.2` is ready for a pilot with one department (changes from the first test run with real data). See [PLAN.md](PLAN.md) for the full plan.
 
 **Documents:** [user guide](docs/USER_GUIDE.md) · [data-protection notes for the DPO](docs/DATA_PROTECTION.md) · [pilot and roll-out plan](docs/PILOT.md)
 
@@ -35,13 +35,16 @@ concerns linked by pupil across departments.
 6. Optionally **Save settings profile**. Next time, use **Load settings profile…** on the sheet screen
    to choose the same sheets and header rows in one step. The profile file holds sheet names,
    row numbers and column letters only: no pupil data.
-7. Continue to the **Ready** screen. It shows how many pupils were found, how many have concerns in
+7. Continue to the **Ready** screen. Only rows with a candidate number are counted; template rows prepared for
+   teachers (names showing `#N/A`, empty drop-downs) are skipped. It shows how many pupils were found, how many have concerns in
    more than one department, how many concerns await PT action, and any data-quality problems
    (the same candidate number with different names, duplicate rows, dates outside the session).
    Problems are listed by sheet and row number so you can fix them in the workbook.
 8. **Open dashboard.** Use the filters at the top (dates, department, subject, level, teacher,
-   concern type, previous concern); every view follows them. The tabs are:
-   - **Overview**: headline numbers and charts. Select a department's bar to filter to it.
+   concern theme, previous concern); every view follows them. The tabs are:
+   - **Overview**: headline numbers, **departments at a glance** (concerns, pupils, awaiting PT action and the
+     longest wait) and **concern themes** (the typed Attainment Concern text grouped by keywords). Select a
+     department or theme to filter to it.
    - **Pupils**: search by name or candidate number; show only pupils in several departments
      or with repeat concerns. Select a pupil to open their **profile**: every concern across
      all departments as a timeline, with both notes columns.

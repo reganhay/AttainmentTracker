@@ -105,6 +105,7 @@ function reportView(report) {
 
   add(report.rowsRead ? 'ok' : 'error', `${plural(report.rowsRead, 'concern row')} read below the header row.`);
   if (report.blankRowsSkipped) add('info', `${plural(report.blankRowsSkipped, 'blank row')} skipped.`);
+  if (report.templateRowsSkipped) add('info', `${plural(report.templateRowsSkipped, 'unused template row')} skipped (no candidate number and nothing entered yet).`);
   if (report.missingRequired.length) add('error', 'Candidate Number column not chosen. It is needed to link pupils across sheets.');
   const optionalMissing = report.missingColumns.filter((k) => !report.missingRequired.includes(k));
   if (optionalMissing.length) add('warning', `Not found in this sheet: ${optionalMissing.map((k) => LABEL[k]).join(', ')}.`);
@@ -112,13 +113,17 @@ function reportView(report) {
     ? '1 candidate number stored as a number; it will be read as text.'
     : `${c.storedAsNumber} candidate numbers stored as numbers; they will be read as text.`);
   if (c.leadingZeroRestored.length) add('warning', `Candidate numbers that lost their leading zero (restored): row${c.leadingZeroRestored.length === 1 ? '' : 's'} ${rowList(c.leadingZeroRestored)}.`);
-  if (c.missing.length) add('warning', `Missing candidate number: row${c.missing.length === 1 ? '' : 's'} ${rowList(c.missing)}.`);
+  if (c.missing.length) add('warning', `Something entered but no candidate number, so not counted: row${c.missing.length === 1 ? '' : 's'} ${rowList(c.missing)}.`);
   if (c.invalid.length) add('warning', `Candidate number is not 9 digits: row${c.invalid.length === 1 ? '' : 's'} ${rowList(c.invalid)}.`);
   if (d.text || d.serial) add('info', `${plural(d.text + d.serial, 'date')} typed as text or a number; understood correctly.`);
   if (d.missing.length) add('warning', `No date: row${d.missing.length === 1 ? '' : 's'} ${rowList(d.missing)}.`);
-  if (d.invalid.length) add('warning', `Date not understood: row${d.invalid.length === 1 ? '' : 's'} ${rowList(d.invalid)}.`);
-  for (const u of report.unknownValues.slice(0, 10)) add('warning', `${u.label}: unexpected value "${u.value}" (${plural(u.count, 'row')}).`);
-  if (report.unknownValues.length > 10) add('warning', `${report.unknownValues.length - 10} more unexpected values.`);
+  if (d.invalid.length) add('warning', `Date not understood, or a year that can't be right: row${d.invalid.length === 1 ? '' : 's'} ${rowList(d.invalid)}.`);
+  // A typed Attainment Concern column has many different entries: one line, not a warning each.
+  const typedConcerns = report.unknownValues.filter((u) => u.key === 'concern');
+  const unknown = typedConcerns.length > 5 ? report.unknownValues.filter((u) => u.key !== 'concern') : report.unknownValues;
+  if (typedConcerns.length > 5) add('info', `Attainment Concern is typed in (${typedConcerns.length} different entries). The dashboard groups it into themes.`);
+  for (const u of unknown.slice(0, 10)) add('warning', `${u.label}: unexpected value "${u.value}" (${plural(u.count, 'row')}).`);
+  if (unknown.length > 10) add('warning', `${unknown.length - 10} more unexpected values.`);
 
   return h('div', { class: 'report', 'data-testid': 'report' },
     h('h4', {}, 'Data check'),

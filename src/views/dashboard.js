@@ -11,11 +11,12 @@ import {
   hasFilters, matchingPreset, presetRange,
 } from '../dashboard/filters.js';
 import {
-  byFieldAndType, concernsPerWeek, countBy, followUpRows, headline, PT_ACTION_ORDER, pupilRows, pupilTimeline,
+  byFieldAndType, countBy, departmentGlance, followUpRows, headline, PT_ACTION_ORDER, pupilRows, pupilTimeline,
   TEACHER_ACTION_ORDER,
 } from '../dashboard/aggregate.js';
+import { concernsAreFixedList, countThemes } from '../dashboard/themes.js';
 import { displayName, HIDDEN_NOTE, sortName } from '../dashboard/privacy.js';
-import { attachTooltip, barChart, weekChart } from './charts.js';
+import { attachTooltip, barChart } from './charts.js';
 import { concernTable, noteCell, PAGE, pupilButton } from './concernTable.js';
 import { memoLast } from '../dashboard/memo.js';
 
@@ -24,11 +25,11 @@ const memo = {
   filtered: memoLast(applyFilters),
   options: memoLast(filterOptions),
   headline: memoLast(headline),
-  weeks: memoLast(concernsPerWeek),
+  glance: memoLast(departmentGlance),
+  themes: memoLast(countThemes),
+  fixedList: memoLast(concernsAreFixedList),
   pupils: memoLast(pupilRows),
   followUp: memoLast(followUpRows),
-  byDepartment: memoLast((rows) => byFieldAndType(rows, (c) => c.department, { order: [...new Set(rows.map((c) => c.department))] })),
-  byType: memoLast((rows) => byFieldAndType(rows, (c) => c.concern).map((r) => ({ key: r.key, total: r.total }))),
   breakdowns: memoLast((rows) => ({
     subjects: byFieldAndType(rows, (c) => c.subject),
     levels: byFieldAndType(rows, (c) => c.level, { order: 'level' }),
@@ -102,33 +103,67 @@ function privacyBar({ dash, set }) {
 
 // ---- Tabs ----------------------------------------------------------------------
 
-function overview({ rows, set, dash }) {
-  const head = memo.headline(rows);
+/** Departments at a glance: a table, so each department's numbers sit side by side. */
+function glanceTable({ rows, dash, set, today }) {
+  const list = memo.glance(rows, today);
+  const max = Math.max(1, ...list.map((r) => r.concerns));
   const setDept = (department) => set({ filters: { ...dash.filters, department }, tableLimit: PAGE });
+  const canSelect = !dash.filters.department;
+  return h('section', { class: 'chart glance', 'data-testid': 'dept-glance', 'aria-labelledby': 'glance-heading' },
+    h('h3', { id: 'glance-heading', class: 'chart-title' }, 'Departments at a glance'),
+    list.length ? [
+      h('div', { class: 'table-wrap' },
+        h('table', { class: 'data glance-table' },
+          h('caption', { class: 'visually-hidden' }, 'Concerns, pupils and concerns awaiting PT action for each department'),
+          h('thead', {}, h('tr', {},
+            h('th', { scope: 'col' }, 'Department'), h('th', { scope: 'col', class: 'glance-bar-col' }, 'Concerns'),
+            h('th', { scope: 'col', class: 'num' }, 'Pupils'), h('th', { scope: 'col', class: 'num' }, 'Awaiting PT action'),
+            h('th', { scope: 'col', class: 'num' }, 'Oldest waiting'))),
+          h('tbody', {}, list.map((r) => {
+            const bar = h('span', { class: 'bar series-1', 'aria-hidden': 'true' });
+            bar.style.width = `${(r.concerns / max) * 100}%`;
+            return h('tr', { 'data-testid': 'glance-row' },
+              h('th', { scope: 'row' }, canSelect
+                ? h('button', { type: 'button', class: 'link', 'data-focus-after': 'filter-department', title: 'Filter the whole dashboard to this department', onclick: () => setDept(r.department) }, r.department)
+                : r.department),
+              h('td', { class: 'glance-bar-col' }, h('span', { class: 'glance-bar' }, h('span', { class: 'bar-track' }, bar), h('span', { class: 'bar-value' }, fmt(r.concerns)))),
+              h('td', { class: 'num' }, fmt(r.pupils)),
+              h('td', { class: 'num' }, r.awaiting ? h('span', { class: 'badge badge-awaiting' }, fmt(r.awaiting)) : '0'),
+              h('td', { class: 'num' }, r.oldestWaitingDays == null ? '' : plural(r.oldestWaitingDays, 'day')));
+          })))),
+      canSelect ? h('p', { class: 'muted small' }, 'Select a department to filter the whole dashboard to it.') : null,
+    ] : h('p', { class: 'muted chart-empty' }, 'No concerns match the filters.'));
+}
+
+function overview({ rows, set, dash, today }) {
+  const head = memo.headline(rows);
+  const setTheme = (theme) => set({ filters: { ...dash.filters, theme }, tableLimit: PAGE });
   return [
     h('div', { class: 'tiles', 'data-testid': 'overview-tiles' },
       tile(head.concerns, 'concerns', 'ov-concerns'),
       tile(head.pupils, 'pupils', 'ov-pupils'),
       tile(head.multiDepartmentPupils, 'pupils with concerns in more than one department', 'ov-multi'),
       tile(head.awaitingPt, 'concerns awaiting PT action', 'ov-awaiting')),
-    weekChart({ title: 'Concerns per week', testid: 'chart-weeks', weeks: memo.weeks(rows) }),
-    h('div', { class: 'chart-grid' },
-      barChart({
-        title: 'Concerns by department and type', testid: 'chart-departments', stacked: true,
-        rows: memo.byDepartment(rows), focusAfter: 'filter-department',
-        onSelect: dash.filters.department ? null : setDept, selectHint: 'Select a department to filter the whole dashboard to it.',
-      }),
-      barChart({ title: 'Concerns by type', testid: 'chart-types', rows: memo.byType(rows) }),
-    ),
+    h('div', { class: 'chart-grid overview-grid' },
+      glanceTable({ rows, dash, set, today }),
+      h('div', {},
+        barChart({
+          title: 'Concern themes', testid: 'chart-themes', rows: memo.themes(rows), focusAfter: 'filter-theme',
+          onSelect: dash.filters.theme ? null : setTheme, selectHint: 'Select a theme to filter the whole dashboard to it.',
+        }),
+        h('p', { class: 'muted small theme-note', 'data-testid': 'theme-note' },
+          `Themes are found from words in the Attainment Concern column (for example “attend”, “behav”, “results”, “homework”). A concern can mention more than one theme, so the bars can add up to more than ${plural(head.concerns, 'concern')}.`))),
   ];
 }
 
-function departments({ rows, dash, set, onPupil, onPrint }) {
+function departments({ model, rows, dash, set, onPupil, onPrint }) {
   const b = memo.breakdowns(rows);
+  // Split by concern type only when the column uses the fixed list; typed-in text would all be "Other".
+  const byType = memo.fixedList(model.concerns);
   return [
     h('div', { class: 'chart-grid' },
-      barChart({ title: 'Concerns by subject and type', testid: 'chart-subjects', stacked: true, rows: b.subjects }),
-      barChart({ title: 'Concerns by level and type', testid: 'chart-levels', stacked: true, rows: b.levels }),
+      barChart({ title: byType ? 'Concerns by subject and type' : 'Concerns by subject', testid: 'chart-subjects', stacked: byType, rows: b.subjects }),
+      barChart({ title: byType ? 'Concerns by level and type' : 'Concerns by level', testid: 'chart-levels', stacked: byType, rows: b.levels }),
       barChart({ title: 'Concerns by teacher', testid: 'chart-teachers', rows: b.teachers }),
       barChart({ title: 'Teacher action', testid: 'chart-teacher-action', rows: b.teacherAction }),
       barChart({ title: 'PT action', testid: 'chart-pt-action', rows: b.ptAction }),
@@ -254,7 +289,7 @@ export function profileView({ model, dash, set, filtered, onPrint = null }) {
     h('dl', { class: 'facts' },
       h('dt', {}, 'Departments'), h('dd', { 'data-testid': 'pf-dept-list' }, p.departments.map((d) => `${d} (${p.concernsByDepartment[d]})`).join(', ')),
       h('dt', {}, 'Subjects'), h('dd', {}, p.subjects.join(', ')),
-      h('dt', {}, 'Concern types'), h('dd', {}, Object.entries(p.concernTypes).map(([k, n]) => `${k} (${n})`).join(', ')),
+      h('dt', {}, 'Concern themes'), h('dd', { 'data-testid': 'pf-themes' }, countThemes(timeline).map((t) => `${t.key} (${t.total})`).join(', ')),
       p.firstDate ? [h('dt', {}, 'Dates'), h('dd', {}, `${formatDate(p.firstDate)} to ${formatDate(p.lastDate)}`)] : null),
     hiddenByFilters ? h('p', { class: 'muted small' }, `Shows every concern for this pupil. ${plural(hiddenByFilters, 'of them is', 'of them are')} outside the current filters.`) : null,
     h('h3', {}, 'Timeline'),

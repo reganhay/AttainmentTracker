@@ -66,18 +66,25 @@ test('full journey: load, exclude a sheet, confirm headers, filter and open a pu
   await expect(page.getByTestId('ov-pupils')).toContainText(String(distinct(concerns, (c) => c.candidateNumber)));
   await expect(page.getByTestId('ov-multi')).toContainText(String(multiDept(concerns)));
   await expect(page.getByTestId('ov-awaiting')).toContainText(String(concerns.filter((c) => c.ptAction == null).length));
-  await expect(page.getByTestId('chart-departments').locator('.bar-row')).toHaveCount(3);
-  await expect(page.getByTestId('chart-weeks').locator('.col').first()).toBeVisible();
+  // Departments at a glance: one row each, with concerns, pupils and awaiting PT action.
+  const glance = page.getByTestId('glance-row');
+  await expect(glance).toHaveCount(3);
+  const first = concerns.filter((c) => c.department === kept[0]);
+  await expect(glance.first()).toContainText(kept[0]);
+  await expect(glance.first().locator('td').nth(0)).toContainText(String(first.length));
+  await expect(glance.first().locator('td').nth(1)).toHaveText(String(distinct(first, (c) => c.candidateNumber)));
+  await expect(glance.first().locator('td').nth(2)).toHaveText(String(first.filter((c) => c.ptAction == null).length));
 
-  // Tooltips on hover.
-  await page.getByTestId('chart-departments').locator('.seg').first().hover();
+  // Concern themes, with a tooltip on hover.
+  await expect(page.getByTestId('chart-themes').locator('.bar-row').first()).toContainText('Attendance');
+  await page.getByTestId('chart-themes').locator('.bar-row').first().hover();
   await expect(page.getByTestId('tooltip')).toBeVisible();
-  await expect(page.getByTestId('tooltip')).toContainText(`${kept[0]}:`);
+  await expect(page.getByTestId('tooltip')).toContainText('Attendance');
 
-  // Selecting a department bar filters the whole dashboard.
+  // Selecting a department filters the whole dashboard.
   const dept = kept[1];
   const inDept = concerns.filter((c) => c.department === dept);
-  await page.getByTestId('chart-departments').getByRole('button', { name: new RegExp(`^${dept} \\d`) }).click();
+  await page.getByTestId('dept-glance').getByRole('button', { name: dept, exact: true }).click();
   await expect(page.getByTestId('filter-department')).toHaveValue(dept);
   await expect(page.getByTestId('filter-status')).toContainText(`Showing ${inDept.length} of ${concerns.length} concerns. Department: ${dept}`);
   await expect(page.getByTestId('ov-concerns')).toContainText(String(inDept.length));

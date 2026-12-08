@@ -3,16 +3,17 @@
  * in-memory concern rows: nothing is stored or sent anywhere.
  */
 import { LEVEL_ORDER } from '../model/concerns.js';
+import { THEME_ORDER } from './themes.js';
 
 /** Filters in the order they appear in the filter bar (date range first). */
-export const FILTER_KEYS = ['department', 'subject', 'level', 'teacher', 'concern', 'previousConcern'];
+export const FILTER_KEYS = ['department', 'subject', 'level', 'teacher', 'theme', 'previousConcern'];
 export const FILTER_LABELS = {
   department: 'Department', subject: 'Subject', level: 'Level', teacher: 'Teacher',
-  concern: 'Concern type', previousConcern: 'Previous concern',
+  theme: 'Concern theme', previousConcern: 'Previous concern',
 };
 
 export const emptyFilters = () => ({
-  from: '', to: '', department: '', subject: '', level: '', teacher: '', concern: '', previousConcern: '',
+  from: '', to: '', department: '', subject: '', level: '', teacher: '', theme: '', previousConcern: '',
 });
 
 /** yyyy-mm-dd for a UTC date (the model keeps dates at UTC midnight). */
@@ -49,6 +50,7 @@ export function matchingPreset(filters, today, session) {
 function matches(c, f, skip) {
   for (const k of FILTER_KEYS) {
     if (k === skip || !f[k]) continue;
+    if (k === 'theme') { if (!c.themes?.includes(f.theme)) return false; continue; } // a concern can have several themes
     if ((c[k] ?? '') !== f[k]) return false;
   }
   if (f.from || f.to) {
@@ -80,11 +82,11 @@ export function filterOptions(concerns, filters) {
     const counts = new Map();
     for (const c of concerns) {
       if (!matches(c, filters, key)) continue;
-      const v = c[key];
-      if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+      for (const v of key === 'theme' ? (c.themes ?? []) : [c[key]]) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
     }
     if (filters[key] && !counts.has(filters[key])) counts.set(filters[key], 0);
-    const values = [...counts.keys()].sort(key === 'level' ? levelSort : (key === 'department' ? () => 0 : sortText));
+    const themeSort = (a, b) => THEME_ORDER.indexOf(a) - THEME_ORDER.indexOf(b);
+    const values = [...counts.keys()].sort(key === 'level' ? levelSort : key === 'theme' ? themeSort : (key === 'department' ? () => 0 : sortText));
     out[key] = values.map((value) => ({ value, count: counts.get(value) }));
   }
   // Departments stay in sheet order.

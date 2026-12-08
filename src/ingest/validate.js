@@ -6,7 +6,7 @@
  */
 import { EXPECTED_COLUMNS } from './columns.js';
 import { CATEGORIES, canonicalCategory, isBlankCell, normaliseCandidateNumber, parseDateCell } from './values.js';
-import { isBlankRow } from './sheets.js';
+import { isBlankRow, rowKind } from './sheets.js';
 
 const LABEL = Object.fromEntries(EXPECTED_COLUMNS.map((c) => [c.key, c.label]));
 
@@ -24,8 +24,9 @@ export function validateSheet(data, headerIndex, mapping) {
   body.forEach((r, i) => { if (!isBlankRow(r)) last = i; });
 
   const report = {
-    rowsRead: 0,
+    rowsRead: 0, // rows with a valid candidate number: the ones that are counted
     blankRowsSkipped: 0,
+    templateRowsSkipped: 0, // not blank, but nothing entered (e.g. #N/A lookups and empty drop-downs)
     missingColumns: EXPECTED_COLUMNS.map((c) => c.key).filter((k) => mapping[k] == null),
     missingRequired: REQUIRED_COLUMNS.filter((k) => mapping[k] == null),
     candidate: { storedAsNumber: 0, leadingZeroRestored: [], missing: [], invalid: [] },
@@ -38,8 +39,10 @@ export function validateSheet(data, headerIndex, mapping) {
 
   for (let i = 0; i <= last; i++) {
     const row = body[i];
-    if (isBlankRow(row)) { report.blankRowsSkipped++; continue; }
-    report.rowsRead++;
+    const kind = rowKind(row, mapping);
+    if (kind === 'blank') { report.blankRowsSkipped++; continue; }
+    if (kind === 'template') { report.templateRowsSkipped++; continue; }
+    if (kind === 'concern') report.rowsRead++;
     const excelRow = headerIndex + 2 + i;
 
     if (mapping.candidateNumber != null) {

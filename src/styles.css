@@ -312,3 +312,14 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, summary
   .seg, .swatch, .col-bar, .badge, .tl-item::before, tr.highlight { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   h2, h3 { break-after: avoid; }
 }
+
+/* ---- Overview: departments at a glance and concern themes ---- */
+.chart-title { font-size: 1rem; font-weight: 600; margin: 0 0 0.6rem; }
+.glance-table th, .glance-table td { vertical-align: middle; }
+.glance-bar-col { width: 45%; }
+.glance-bar { display: grid; grid-template-columns: 1fr 3rem; align-items: center; gap: 0.5rem; }
+.glance-bar .bar { height: 14px; }
+.glance-bar .bar-value { text-align: right; }
+.theme-note { margin: -0.75rem 0 1.25rem; }
+@media print { .glance .bar, .glance .badge { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+.glance-table th button.link { text-align: left; }

@@ -6,7 +6,8 @@
  */
 import { EXPECTED_COLUMNS } from '../ingest/columns.js';
 import { CATEGORIES, canonicalCategory, isBlankCell, normaliseCandidateNumber, parseDateCell } from '../ingest/values.js';
-import { isBlankRow } from '../ingest/sheets.js';
+import { rowKind } from '../ingest/sheets.js';
+import { themesOf } from '../dashboard/themes.js';
 
 /** Shown in place of a blank PT Action: a PT has not yet responded. */
 export const AWAITING_PT = 'Awaiting PT';
@@ -51,6 +52,7 @@ export function normaliseRow(raw, mapping, { department, excelRow }) {
   const parsed = parseDateCell(dateCell);
   const level = category('level', cell('level'));
   const ptAction = category('ptAction', cell('ptAction'));
+  const concern = category('concern', cell('concern'));
   return {
     id: `${department}!${excelRow}`, // stable: same sheet and row give the same id
     department,
@@ -64,7 +66,8 @@ export function normaliseRow(raw, mapping, { department, excelRow }) {
     levelRank: levelRank(level),
     teacher: cleanText(cell('teacher')),
     previousConcern: category('previousConcern', cell('previousConcern')),
-    concern: category('concern', cell('concern')),
+    concern,
+    themes: themesOf(concern), // e.g. ['Attendance'] (see dashboard/themes.js)
     date: parsed?.date ?? null,
     dateIssue: parsed ? null : (isBlankCell(dateCell) ? 'missing' : 'invalid'),
     teacherAction: category('teacherAction', cell('teacherAction')),
@@ -77,19 +80,27 @@ export function normaliseRow(raw, mapping, { department, excelRow }) {
 }
 
 /**
- * Read one confirmed sheet into concern rows.
+ * Read one confirmed sheet. Only rows with a valid candidate number are
+ * concerns. Rows with entries but no valid candidate number are listed (by
+ * sheet and row only) so they can be fixed; template rows are only counted.
  * @param {{ name: string, data: unknown[][], headerIndex: number, mapping: Record<string, number|null> }} sheet
+ * @returns {{ concerns: object[], unlinked: { id: string, department: string, excelRow: number }[], templateRows: number }}
  */
-export function sheetConcerns({ name, data, headerIndex, mapping }) {
-  const out = [];
+export function readSheet({ name, data, headerIndex, mapping }) {
+  const out = { concerns: [], unlinked: [], templateRows: 0 };
   (data ?? []).slice(headerIndex + 1).forEach((raw, i) => {
-    if (isBlankRow(raw)) return;
-    out.push(normaliseRow(raw, mapping, { department: name, excelRow: headerIndex + 2 + i }));
+    const kind = rowKind(raw, mapping);
+    const excelRow = headerIndex + 2 + i;
+    if (kind === 'concern') out.concerns.push(normaliseRow(raw, mapping, { department: name, excelRow }));
+    else if (kind === 'unlinked') out.unlinked.push({ id: `${name}!${excelRow}`, department: name, excelRow });
+    else if (kind === 'template') out.templateRows++;
   });
   return out;
 }
 
-/** All included sheets, in sheet order, as one list. */
+export const sheetConcerns = (sheet) => readSheet(sheet).concerns;
+
+/** All included sheets, in sheet order, as one list of concerns. */
 export const combineSheets = (sheets) => sheets.flatMap(sheetConcerns);
 
 /** The fields compared when looking for duplicate rows (the sheet and every column, not the row number). */

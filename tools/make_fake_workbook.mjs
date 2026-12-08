@@ -37,6 +37,16 @@ export const HEADERS = [
 
 export const LEVELS = ['N3', 'N4', 'N5', 'Higher', 'Advanced Higher'];
 export const CONCERNS = ['Poor attendance', 'Poor behaviour', 'Poor test results'];
+
+/** Typed-in Attainment Concern wording, as teachers write it (all invented). */
+export const TYPED_CONCERNS = [
+  'Non-attender', 'non attender', 'Does not attend class', 'Attendance is low.', 'Missed 3 of the last 8 lessons',
+  'Disruptive in class', 'Poor behaviour in practical lessons',
+  'Poor results in unit test', 'poor N5 skills practice results', 'Prelim result well below target',
+  'Homework not handed in', 'Lack of application, poor homework record', 'Coursework deadline missed',
+  'Struggling with Higher course', 'Lacking confidence',
+  'Mixed attendence, poor test results', 'Needs to see me about folio', 'Parent meeting requested',
+];
 export const TEACHER_ACTIONS = [
   'Home Contacted', 'Referred to Guidance', 'Supported Study Offered',
   'Change of Level to be Considered', 'Additional Learner Conversation',
@@ -112,6 +122,8 @@ export function generateDataset({
   hiddenSheets = ['Lookups'], // names of sheets to mark hidden in Excel
   edgeCases = true,
   year = 2026,
+  templateRows = 0, // unused rows after the data, as a template prepared for teachers: #N/A name lookups, nothing entered
+  typedConcerns = false, // Attainment Concern typed in by teachers (varied wording, often blank) instead of the fixed list
 } = {}) {
   const rng = makeRng(seed);
   const depts = DEPARTMENTS.slice(0, Math.max(1, Math.min(departments, DEPARTMENTS.length)));
@@ -148,9 +160,9 @@ export function generateDataset({
       const subject = rng.pick(dept.subjects);
       const key = `${pupil.candidateNumber}|${subject}`;
       if (!pupilLevel.has(key)) pupilLevel.set(key, rng.pick(LEVELS));
-      const concern = rng.pick(CONCERNS);
+      const concern = typedConcerns ? (rng.chance(0.4) ? null : rng.pick(TYPED_CONCERNS)) : rng.pick(CONCERNS);
       const teacherAction = rng.pick(TEACHER_ACTIONS);
-      let note = rng.pick(NOTES[concern]).replace('{p}', rng.int(10, 75)).replace('{n}', rng.int(4, 8));
+      let note = rng.pick(NOTES[concern] ?? NOTES[CONCERNS[0]]).replace('{p}', rng.int(10, 75)).replace('{n}', rng.int(4, 8));
       if (teacherAction === 'Other, detail in notes') note += `. ${rng.pick(OTHER_DETAIL)}`;
       const date = rng.pick(days);
       const ptAction = rng.chance(0.15) ? null : rng.pick(PT_ACTIONS);
@@ -181,7 +193,7 @@ export function generateDataset({
       row.previousConcern = seen.has(key) ? 'Yes' : 'No';
       seen.add(key);
     }
-    sheets.push({ name: dept.name, kind: 'department', headerRow, title: `${dept.name} Attainment Log ${session} (FAKE DATA)`, rows });
+    sheets.push({ name: dept.name, kind: 'department', headerRow, title: `${dept.name} Attainment Log ${session} (FAKE DATA)`, rows, templateRows });
     concerns.push(...rows);
   });
 
@@ -303,6 +315,11 @@ export function departmentGrid(sheet) {
     grid.push(rowToCells(row));
     if (sheet.blankRowsAfter?.includes(i)) grid.push(blank());
   });
+  // Template rows: the name columns are lookups that show #N/A until a candidate number is typed,
+  // and the Previous Concern drop-down is set to "No" in advance.
+  for (let i = 0; i < (sheet.templateRows ?? 0); i++) {
+    grid.push([null, { value: '#N/A' }, { value: '#N/A' }, null, null, null, { value: 'No' }, ...Array(width - 7).fill(null)]);
+  }
   return grid;
 }
 
@@ -354,6 +371,8 @@ function parseArgs(argv) {
     else if (a === '--no-extra-sheets') opts.extraSheets = false;
     else if (a === '--no-edge-cases') opts.edgeCases = false;
     else if (a === '--no-hidden-sheets') opts.hiddenSheets = [];
+    else if (a === '--template-rows') opts.templateRows = Number(val());
+    else if (a === '--typed-concerns') opts.typedConcerns = true;
     else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`Unknown option: ${a}`);
   }
@@ -363,7 +382,7 @@ function parseArgs(argv) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
-    console.log('Usage: node tools/make_fake_workbook.mjs [--out FILE] [--seed N] [--departments N] [--rows N] [--pupils N] [--no-extra-sheets] [--no-edge-cases] [--no-hidden-sheets]');
+    console.log('Usage: node tools/make_fake_workbook.mjs [--out FILE] [--seed N] [--departments N] [--rows N] [--pupils N] [--no-extra-sheets] [--no-edge-cases] [--no-hidden-sheets] [--template-rows N] [--typed-concerns]');
     return;
   }
   if (!/FAKE/.test(opts.out)) throw new Error('Output file name must contain "FAKE" so it is never mistaken for real data.');

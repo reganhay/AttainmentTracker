@@ -32,18 +32,21 @@ and everything is cleared when you close the window.
    Names are hidden here unless you tick *Show names*. Choose **Confirm** (or **Confirm all suggested rows**).
 5. *Optional:* **Save settings profile**. Next time, use **Load settings profile…** on the sheet screen to
    do steps 3–4 in one go. The settings file holds sheet names, row numbers and column letters only: no pupil data.
-6. The **Ready** screen shows how many pupils and concerns were found and any **data-quality** problems
+6. The **Ready** screen shows how many pupils and concerns were found. Only rows with a **candidate number** are
+   counted: rows prepared in advance for teachers (names showing `#N/A`, empty drop-downs) are skipped. A row with
+   something entered but no candidate number isn't counted either; it's listed so you can add the number. You'll also
+   see any **data-quality** problems
    (for example, one candidate number with two different names), with sheet and row numbers so you can fix
    them in the workbook. Choose **Open dashboard**.
 
 ## Using the dashboard
 
-**Filters** at the top (dates, department, subject, level, teacher, concern type, previous concern) apply to every tab.
+**Filters** at the top (dates, department, subject, level, teacher, concern theme, previous concern) apply to every tab.
 *Clear filters* resets them.
 
 | Tab | What it shows |
 |---|---|
-| **Overview** | Total concerns, pupils, pupils in more than one department, concerns awaiting PT action; concerns per week, by department and by type. Select a department's bar to filter to it. |
+| **Overview** | Total concerns, pupils, pupils in more than one department, concerns awaiting PT action. **Departments at a glance**: concerns, pupils, concerns awaiting PT action and the longest wait for each department (select a department to filter to it). **Concern themes**: the Attainment Concern column grouped by its wording into attendance, behaviour, results & assessments, effort & engagement, coping with the course, other and not given (select a theme to filter to it). A concern can mention more than one theme. |
 | **Pupils** | Every pupil with concerns, most first. Search by name or candidate number. Show only pupils in several departments or with repeat concerns. Select a pupil to open their **profile**. |
 | **Follow-up** | Concerns with no PT action yet, oldest first, with days waiting. |
 | **Departments & subjects** | Breakdowns by subject, level, teacher and action, and a searchable, sortable table of every concern, including notes. |

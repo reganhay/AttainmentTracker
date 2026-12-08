@@ -40,10 +40,13 @@ export function qualityItems(model) {
     items.push({ level: 'warning', testid: 'flag-future', text: `${plural(q.future.length, 'date')} ${q.future.length === 1 ? 'is' : 'are'} in the future (${where(model, q.future)}).` });
   }
   if (q.unlinked.length) {
-    items.push({ level: 'warning', testid: 'flag-unlinked', text: `${plural(q.unlinked.length, 'row')} ${q.unlinked.length === 1 ? 'has' : 'have'} no usable candidate number, so ${q.unlinked.length === 1 ? 'it' : 'they'} cannot be linked to a pupil (${where(model, q.unlinked)}).` });
+    items.push({ level: 'warning', testid: 'flag-unlinked', text: `${plural(q.unlinked.length, 'row')} ${q.unlinked.length === 1 ? 'has' : 'have'} something entered but no valid candidate number, so ${q.unlinked.length === 1 ? 'it is' : 'they are'} not counted (${where(model, q.unlinked)}). Add the candidate number in the workbook.` });
+  }
+  if (q.templateRows) {
+    items.push({ level: 'info', testid: 'flag-template', text: `${plural(q.templateRows, 'unused template row')} skipped: no candidate number and nothing entered yet.` });
   }
   if (q.missingDates.length) {
-    items.push({ level: 'info', testid: 'flag-dates', text: `${plural(q.missingDates.length, 'row')} ${q.missingDates.length === 1 ? 'has' : 'have'} a missing or unreadable date and will not appear on timelines (${where(model, q.missingDates)}).` });
+    items.push({ level: 'info', testid: 'flag-dates', text: `${plural(q.missingDates.length, 'row')} ${q.missingDates.length === 1 ? 'has' : 'have'} a missing or unreadable date, or a year that can't be right (such as 206 for 2026), and will not appear on timelines or in date filters (${where(model, q.missingDates)}).` });
   }
   if (!items.length) items.push({ level: 'ok', testid: 'flag-none', text: 'No data-quality problems found.' });
   return items;

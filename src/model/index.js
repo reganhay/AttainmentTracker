@@ -1,7 +1,7 @@
 /**
  * Build the in-memory data model from the confirmed sheets (PLAN.md, Stage 3).
  */
-import { combineSheets } from './concerns.js';
+import { readSheet } from './concerns.js';
 import { buildPupilIndex } from './pupils.js';
 import { qualityFlags } from './quality.js';
 
@@ -12,10 +12,16 @@ export { AWAITING_PT, LEVEL_ORDER } from './concerns.js';
  * @param {{ session?: object|null, today?: Date }} [opts]
  */
 export function buildModel(sheets, opts = {}) {
-  const concerns = combineSheets(sheets);
-  const byId = new Map(concerns.map((c) => [c.id, c]));
+  const read = sheets.map(readSheet);
+  const concerns = read.flatMap((r) => r.concerns);
+  const unlinked = read.flatMap((r) => r.unlinked);
+  const byId = new Map([...concerns, ...unlinked].map((c) => [c.id, c]));
   const pupils = buildPupilIndex(concerns);
-  const quality = qualityFlags(concerns, pupils, opts);
+  const quality = {
+    ...qualityFlags(concerns, pupils, opts),
+    unlinked: unlinked.map((u) => u.id),
+    templateRows: read.reduce((n, r) => n + r.templateRows, 0),
+  };
   return { concerns, byId, pupils, quality, departments: sheets.map((s) => s.name) };
 }
 

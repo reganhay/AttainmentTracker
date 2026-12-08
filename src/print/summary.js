@@ -7,6 +7,7 @@
 import { CATEGORIES } from '../ingest/values.js';
 import { AWAITING_PT, LEVEL_ORDER } from '../model/concerns.js';
 import { CONCERN_TYPES, headline, OTHER, PT_ACTION_ORDER, TEACHER_ACTION_ORDER } from '../dashboard/aggregate.js';
+import { concernsAreFixedList, countThemes } from '../dashboard/themes.js';
 
 export const OTHER_VALUE = 'Other value';
 export const NOT_GIVEN = 'Not given';
@@ -18,8 +19,11 @@ const sortText = (a, b) => a.localeCompare(b, 'en-GB');
 const known = (list, v) => (v == null || v === '' ? NOT_GIVEN : (list.includes(v) ? v : OTHER_VALUE));
 const typeOf = (c) => (CONCERN_TYPES.includes(c.concern) ? c.concern : OTHER);
 
-/** Rows of "key, one count per concern type, total, awaiting PT, pupils", in the given order. */
-function byTypeTable(rows, keyOf, order) {
+/**
+ * Rows of "key, one count per concern type, total, awaiting PT, pupils", in the given order.
+ * Without `withTypes` (a typed-in Attainment Concern column) the per-type counts are left out.
+ */
+function byTypeTable(rows, keyOf, order, withTypes = true) {
   const groups = new Map();
   for (const c of rows) {
     const key = keyOf(c);
@@ -32,7 +36,7 @@ function byTypeTable(rows, keyOf, order) {
   }
   const idx = (k) => { const i = order ? order.indexOf(k) : -1; return i < 0 ? Infinity : i; };
   const list = [...groups.values()].sort((a, b) => (order ? idx(a.key) - idx(b.key) : b.total - a.total) || sortText(a.key, b.key));
-  const types = TYPES.filter((t) => list.some((g) => g.types[t]));
+  const types = withTypes ? TYPES.filter((t) => list.some((g) => g.types[t])) : [];
   return {
     columns: [...types, 'Total', 'Awaiting PT action', 'Pupils'],
     rows: list.map((g) => [g.key, ...types.map((t) => g.types[t]), g.total, g.awaiting, g.pupils.size]),
@@ -91,6 +95,8 @@ export function summaryReport(rows) {
   const threePlus = [...deptCount.values()].filter((s) => s.size >= 3).length;
   const departmentOrder = [...new Set(rows.map((c) => c.department))];
   const levels = [...LEVEL_ORDER, OTHER_VALUE, NOT_GIVEN];
+  const typed = concernsAreFixedList(rows);
+  const andType = typed ? ' and type' : '';
 
   return {
     headline: [
@@ -101,9 +107,10 @@ export function summaryReport(rows) {
       { label: 'Concerns awaiting PT action', value: head.awaitingPt },
     ],
     sections: [
-      { id: 'departments', title: 'Concerns by department and type', keyLabel: 'Department', ...byTypeTable(rows, (c) => c.department, departmentOrder) },
-      { id: 'subjects', title: 'Concerns by subject and type', keyLabel: 'Subject', ...byTypeTable(rows, (c) => c.subject || NOT_GIVEN) },
-      { id: 'levels', title: 'Concerns by level and type', keyLabel: 'Level', ...byTypeTable(rows, (c) => known(LEVEL_ORDER, c.level), levels) },
+      { id: 'departments', title: `Concerns by department${andType}`, keyLabel: 'Department', ...byTypeTable(rows, (c) => c.department, departmentOrder, typed) },
+      { id: 'themes', title: 'Concern themes (a concern can mention more than one)', keyLabel: 'Theme', columns: ['Concerns'], rows: countThemes(rows).map((t) => [t.key, t.total]) },
+      { id: 'subjects', title: `Concerns by subject${andType}`, keyLabel: 'Subject', ...byTypeTable(rows, (c) => c.subject || NOT_GIVEN, null, typed) },
+      { id: 'levels', title: `Concerns by level${andType}`, keyLabel: 'Level', ...byTypeTable(rows, (c) => known(LEVEL_ORDER, c.level), levels, typed) },
       { id: 'months', title: 'Concerns by month', keyLabel: 'Month', ...byMonth(rows) },
       { id: 'teacher-action', title: 'Teacher action', keyLabel: 'Teacher action', ...countTable(rows, (c) => known(TEACHER_ACTION_ORDER, c.teacherAction), [...TEACHER_ACTION_ORDER, OTHER_VALUE, NOT_GIVEN]) },
       { id: 'pt-action', title: 'PT action', keyLabel: 'PT action', ...countTable(rows, (c) => (c.awaitingPt ? AWAITING_PT : known(CATEGORIES.ptAction, c.ptAction)), [...PT_ACTION_ORDER, OTHER_VALUE]) },

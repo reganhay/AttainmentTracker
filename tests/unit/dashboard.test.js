@@ -52,7 +52,7 @@ describe('filters', () => {
     expect(applyFilters(rows, { ...emptyFilters(), department: 'Languages' }).map((c) => c.id)).toEqual(['Languages!4', 'Languages!5']);
     expect(applyFilters(rows, { ...emptyFilters(), level: 'N4', subject: 'French' })).toHaveLength(2);
     expect(applyFilters(rows, { ...emptyFilters(), previousConcern: 'Yes' }).map((c) => c.id)).toEqual(['Technologies!6']);
-    expect(applyFilters(rows, { ...emptyFilters(), concern: 'Poor behaviour' }).map((c) => c.id)).toEqual(['Technologies!5']);
+    expect(applyFilters(rows, { ...emptyFilters(), theme: 'Behaviour' }).map((c) => c.id)).toEqual(['Technologies!5']);
     // A date range leaves out undated rows; both ends are included.
     expect(applyFilters(rows, { ...emptyFilters(), from: '2026-09-02', to: '2026-10-05' }).map((c) => c.id))
       .toEqual(['Technologies!5', 'Technologies!6', 'Languages!4']);
