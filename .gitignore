@@ -33,3 +33,6 @@ playwright-report/
 
 # Exception: clearly fake fixtures only (name must contain FAKE)
 !tests/fixtures/*FAKE*.xlsx
+
+# Build output (attached to releases, not committed)
+dist/
