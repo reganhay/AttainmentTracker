@@ -7,7 +7,16 @@
     <title>Attainment Tracker Dashboard</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- Shown only if the dashboard doesn't start; the app replaces it as soon as it runs. -->
+      <div style="font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5">
+        <h1 style="font-size: 1.4rem">Attainment Tracker Dashboard</h1>
+        <p><strong>The dashboard hasn't started.</strong></p>
+        <p>If you opened <code>index.html</code> from the source code, that is the developer template and it can't run on its own.
+          Open <code>AttainmentDashboard.html</code> instead: it is in the release zip, or run <code>npm run build</code> to make it in the <code>dist</code> folder.</p>
+        <p>Otherwise, use an up-to-date Microsoft Edge or Google Chrome.</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
