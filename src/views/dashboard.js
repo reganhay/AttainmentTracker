@@ -123,7 +123,7 @@ function overview({ rows, set, dash }) {
   ];
 }
 
-function departments({ rows, dash, set, onPupil }) {
+function departments({ rows, dash, set, onPupil, onPrint }) {
   const b = memo.breakdowns(rows);
   return [
     h('div', { class: 'chart-grid' },
@@ -140,6 +140,7 @@ function departments({ rows, dash, set, onPupil }) {
       onSort: (tableSort) => set({ tableSort }),
       onMore: (tableLimit) => set({ tableLimit }),
       onPupil, testid: 'all-rows', idPrefix: 'rows',
+      onPrint: () => onPrint('table'),
     }),
   ];
 }
@@ -226,9 +227,10 @@ function followUp({ rows, dash, set, today, onPupil }) {
 
 // ---- Pupil profile ---------------------------------------------------------------
 
-function profile({ model, dash, set, filtered }) {
+export function profileView({ model, dash, set, filtered, onPrint = null }) {
   const p = model.pupils.get(dash.profile);
   const back = h('button', { type: 'button', class: 'link', 'data-testid': 'profile-back', onclick: () => set({ profile: null }) }, '← Back');
+  const print = onPrint ? h('button', { type: 'button', id: 'print-profile', class: 'secondary screen-only', 'data-testid': 'print-profile', onclick: () => onPrint('profile') }, 'Print profile…') : null;
   if (!p) return h('section', { class: 'card' }, back, h('p', {}, 'This pupil is not in the loaded data.'));
   const timeline = pupilTimeline(model.concerns, p.candidateNumber);
   const inFilter = new Set(filtered.map((c) => c.id));
@@ -240,7 +242,7 @@ function profile({ model, dash, set, filtered }) {
   return h('section', { class: 'card profile', 'data-testid': 'profile', 'aria-labelledby': 'profile-heading', onkeydown },
     h('div', { class: 'card-head' },
       h('h2', { id: 'profile-heading', tabindex: '-1', 'data-testid': 'profile-name' }, displayName(p, dash.mask)),
-      back),
+      h('div', { class: 'card-actions' }, print, back)),
     h('p', { class: 'muted' }, `Candidate number ${p.candidateNumber}`),
     !dash.mask && p.names.length > 1
       ? h('p', { class: 'warning', 'data-testid': 'profile-names' }, `This candidate number has more than one name in the workbook: ${p.names.map((n) => [n.knownAs, n.surname].filter(Boolean).join(' ')).join('; ')}.`)
@@ -275,13 +277,14 @@ function profile({ model, dash, set, filtered }) {
 // ---- Shell -------------------------------------------------------------------------
 
 /**
- * @param {{ model, dash, today: Date, fileName: string, onChange: (patch) => void, onBack: () => void, onReset: () => void }} o
+ * @param {{ model, dash, today: Date, fileName: string, onChange: (patch) => void, onBack: () => void, onReset: () => void,
+ *   onPrint: (kind: 'profile'|'table'|'summary') => void }} o
  */
-export function renderDashboard({ model, dash, today, fileName, onChange, onBack, onReset }) {
+export function renderDashboard({ model, dash, today, fileName, onChange, onBack, onReset, onPrint }) {
   const set = onChange;
   const filtered = memo.filtered(model.concerns, dash.filters);
   const onPupil = (profile) => set({ profile });
-  const ctx = { model, dash, set, today, rows: filtered, onPupil, filtered };
+  const ctx = { model, dash, set, today, rows: filtered, onPupil, filtered, onPrint };
 
   // Tabs follow the ARIA tabs pattern: one Tab stop, then arrow keys, Home and End.
   const openTab = (id) => { set({ tab: id, profile: null }); document.getElementById(`tab-${id}`)?.focus(); };
@@ -301,7 +304,7 @@ export function renderDashboard({ model, dash, today, fileName, onChange, onBack
     }, t.label)));
 
   let content;
-  if (dash.profile) content = profile(ctx);
+  if (dash.profile) content = profileView(ctx);
   else if (dash.tab === 'pupils') content = pupils(ctx);
   else if (dash.tab === 'followup') content = followUp(ctx);
   else if (dash.tab === 'departments') content = departments(ctx);
@@ -315,6 +318,7 @@ export function renderDashboard({ model, dash, today, fileName, onChange, onBack
         h('p', { class: 'muted small' }, `${fileName} · ${plural(model.departments.length, 'sheet')}`)),
       privacyBar({ dash, set }),
       h('div', { class: 'dash-links' },
+        h('button', { type: 'button', id: 'print-summary', class: 'link', 'data-testid': 'print-summary', onclick: () => onPrint('summary') }, 'Print summary (counts only)…'),
         h('button', { type: 'button', class: 'link', onclick: onBack }, 'Back to data check'),
         h('button', { type: 'button', class: 'link', 'data-testid': 'close-file', onclick: onReset }, 'Close this file'))),
     filterBar(ctx),

@@ -58,7 +58,7 @@ const COLUMNS = [
 
 /**
  * @param {{ rows: object[], search: string, sort: { key: string, dir: 'asc'|'desc' }, limit: number,
- *   mask: boolean, hideNotes: boolean, onSearch, onSort, onMore, onPupil, testid?: string, idPrefix?: string }} o
+ *   mask: boolean, hideNotes: boolean, onSearch, onSort, onMore, onPupil, onPrint?: () => void, testid?: string, idPrefix?: string }} o
  */
 export function concernTable(o) {
   const found = search(o.rows, o.search, !o.mask, !o.hideNotes);
@@ -90,6 +90,9 @@ export function concernTable(o) {
         oninput: (e) => o.onSearch(e.target.value) }),
       h('span', { class: 'muted', 'data-testid': `${id}-count`, 'data-announce': '' },
         found.length === o.rows.length ? `${found.length} rows` : `${found.length} of ${o.rows.length} rows match`),
+      o.onPrint && found.length
+        ? h('button', { type: 'button', id: `${id}-print`, class: 'secondary', 'data-testid': `${id}-print`, onclick: o.onPrint }, `Print ${found.length === 1 ? 'this row' : `these ${found.length} rows`}…`)
+        : null,
     ),
     h('div', { class: 'table-wrap' },
       h('table', { class: 'data concerns' },

@@ -230,10 +230,21 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 - Data-protection notes for the school DPO: what the tool does and doesn't do with data, supporting a DPIA if one is needed.
 - Pilot with one department, gather feedback, then roll out school-wide.
 
-### Stage 5b: Print / export (confirmed as a likely need, Q6)
+### Stage 5b: Print / export (confirmed as a likely need, Q6) ✅ complete (2026-12-08)
 - **Print pupil profile** for Guidance meetings, and **print filtered table**. Both use the browser's print dialog, with a personal-data watermark and footer.
 - Aggregate-only summary (counts, no names) for reports.
 - Every print or export is a deliberate user action with a warning (rule P6).
+
+**Delivered:**
+- Three **Print** buttons: **Print profile…** in a pupil profile, **Print these N rows…** above the whole-sheet table, and **Print summary (counts only)…** at the top of the dashboard.
+- **Warning first** (`src/views/printDialog.js`): a modal dialog says what the printout contains and how many rows or concerns, asks for it to be kept secure and shredded, and says where a *Save as PDF* copy may go. Focus starts on **Cancel**, Escape cancels, and focus returns to the button. Nothing prints unless the user chooses **Print**. For a profile or table the user can leave out **names** (initials instead) and **notes**; these start from the screen's *Mask names* and *Hide notes* settings, and the screen itself is not changed.
+- **Printed reports** (`src/views/printReport.js`) are built just before printing into a container that is hidden on screen, shown instead of the screen in the print layout, and **emptied as soon as printing ends** (rule P3). If a report is somehow left behind, the next Ctrl+P clears it first, so it can never be printed by accident.
+  - *Profile*: every concern for the pupil across all departments, with the notes chosen.
+  - *Table*: **every** row that matches the filters and search (not just the 50 on screen), in the screen's sort order, with the filters, search and row count stated. It prints **landscape** so all 13 columns fit, and notes print in full.
+  - *Summary* (`src/print/summary.js`): headline counts; concerns by department, subject and level, each split by concern type with awaiting PT and pupil counts; by month; teacher action; PT action. **No names, candidate numbers, notes or teacher names.** Values not in the usual category lists are shown as "Other value", so a name typed into an action column can't appear. The warning notes that small numbers can still point to a pupil.
+- **Watermark and footer:** personal-data printouts (the profile, the table, and Ctrl+P on any screen) have a faint diagonal **PERSONAL DATA** watermark on every page, a boxed warning at the top, and a footer on every page: *"Contains personal data about pupils. Keep it secure and shred it when no longer needed. Printed <date and time>."* with *Page X of Y* (CSS page margin boxes, Chrome and Edge 131+). The summary's footer says it is counts only, and it has no watermark.
+- **No export files:** "export" is the print dialog only (including the browser's *Save as PDF*). The app still writes no files itself (rule P6).
+- 6 new unit tests (summary counts, ordering, unknown values folded, months, nothing personal in the summary, no rows) and 4 new browser tests (`tests/e2e/print_buttons.spec.js`: warning, cancel, Escape and focus, an axe scan of the dialog, names and notes left out, the print layout showing only the report with its watermark, every matching row printed, the summary holding no names, candidate numbers, notes or teachers, and a left-over report never being printed).
 
 ### Possible later stages (not committed)
 - Compare two snapshots of the log (e.g. term 1 vs term 2).
@@ -255,7 +266,7 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 ## 7. Open questions
 
 - Which dashboard views matter most? A proposed order is in Stage 4; review it after the first demo.
-- What should print layouts contain (which fields go on a printed pupil profile)?
+- What should print layouts contain? Stage 5b prints the same fields as the screen (names and notes optional). Review after the pilot.
 
 ## 8. Decisions log
 
@@ -272,6 +283,7 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 | 2026-12-08 | Q8: Priorities undecided. Using the proposed build order in Stage 4. |
 | 2026-12-08 | Q9: The supplied fake workbook may be committed as a test fixture (`tests/fixtures/attainment_log_FAKE.xlsx`). |
 | 2026-12-08 | Spreadsheet reader: **read-excel-file** (maintained, no audit findings), not SheetJS. The npm copy of SheetJS is outdated, with known vulnerabilities, and its current version is only on SheetJS's own server, which this environment can't reach. **write-excel-file** (pinned 4.1.1, dev only) is used by the generator. |
+| 2026-12-08 | Stage 5b: printing is through **Print buttons with a warning first**, using the browser's print dialog; there are **no export files** (CSV or similar), so the app still writes nothing to disk. Printed profiles and tables can leave out names and notes, carry a watermark and a footer on every page, and the table prints every matching row in landscape. The summary is **counts only** and leaves out teacher names; unknown category values are folded into "Other value". |
 | 2026-12-08 | Stage 5: accessibility is checked automatically with **axe-core** (dev only, not bundled) on every screen, plus hand-written keyboard tests. Printing uses the browser's own print with a print stylesheet; every printout carries a personal-data warning. A **Print** button with a warning first is left to Stage 5b. Performance work is caching only (no Web Worker): the 10 × 2,000-row target is met with room to spare. |
 | 2026-12-08 | Stage 4: **no chart library**. Charts are plain HTML/CSS bars and columns: nothing extra to bundle or audit, and they print and scale cleanly. Concern-type colours are fixed slots checked with a colour-blind palette validator; values are printed on every bar and every chart has a table view. |
 | 2026-12-08 | Stage 3: duplicate rows and name mismatches are **flagged, not fixed**. Every row is still counted, and the most common spelling of a name is shown. The session runs 1 Aug – 31 Jul and is worked out from the dates. |

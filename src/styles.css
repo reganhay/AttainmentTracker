@@ -248,8 +248,41 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, summary
 .unexpected { margin: 1rem 1.5rem 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
+/* ---- Stage 5b: Print buttons, the warning before printing, printed reports ---- */
+#print-root, .print-watermark { display: none; }
+.card-actions { display: flex; align-items: baseline; gap: 1rem; }
+.concern-table .toolbar button.secondary { margin-left: auto; }
+.print-dialog { max-width: 36rem; border: none; border-radius: 8px; padding: 1.25rem 1.5rem; box-shadow: 0 8px 30px rgb(0 0 0 / 0.3); color: var(--text); }
+.print-dialog::backdrop { background: rgb(20 25 35 / 0.55); }
+.print-dialog h2 { margin-top: 0; font-size: 1.2rem; }
+.print-dialog ul { padding-left: 1.2rem; }
+.print-dialog li { margin-bottom: 0.35rem; }
+.print-options { border: 1px solid #d5dbe3; border-radius: 6px; padding: 0.5rem 0.9rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.print-options legend { font-weight: 600; padding: 0 0.3rem; }
+.print-options .toggle { margin: 0; }
+.notice-box { background: var(--notice-bg); border-left: 4px solid var(--notice-border); padding: 0.6rem 0.9rem; border-radius: 4px; }
+
 @media print {
   :root { background: #fff; font-size: 10.5pt; }
+  body.printing-report > #app { display: none !important; }
+  body.printing-report > #print-root { display: block; }
+  .print-watermark {
+    display: block; position: fixed; top: 50%; left: 50%; z-index: 50; pointer-events: none;
+    transform: translate(-50%, -50%) rotate(-35deg); white-space: nowrap;
+    font-size: 64pt; font-weight: 700; letter-spacing: 0.08em; color: rgb(0 0 0 / 0.07);
+  }
+  .report-title { font-size: 1.35rem; margin: 0 0 0.3rem; }
+  .report-meta { list-style: none; padding: 0; margin: 0 0 0.8rem; font-size: 9pt; }
+  .report-headline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; margin: 0 0 1rem; }
+  .report-headline div { border: 1px solid #999; padding: 0.3rem 0.5rem; break-inside: avoid; }
+  .report-headline dt { font-size: 8.5pt; }
+  .report-headline dd { margin: 0; font-size: 1.3rem; font-weight: 600; }
+  .report-section { break-inside: avoid; margin-bottom: 0.9rem; }
+  .report-section h2 { font-size: 1.05rem; margin: 0 0 0.3rem; }
+  table.summary { width: auto; min-width: 60%; }
+  table.summary tbody th { font-weight: 400; }
+  table.data thead { display: table-header-group; }
+  button.sort .sort-mark { display: none; }
   .print-only { display: block; }
   span.print-only { display: inline; }
   .screen-only, .skip-link, .privacy-notice, .privacy-toggles, .filters, .dash-links, .tooltip, .chart-table, .toolbar,
@@ -270,6 +303,10 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, summary
   .tl-item, .chart, tr, .tile { break-inside: avoid; }
   .tl-item.outside { opacity: 1; }
   td.note { max-width: none; }
+  body.printing-table td.note { min-width: 0; }
+  body.printing-table table.data { font-size: 7.5pt; }
+  body.printing-table table.data th, body.printing-table table.data td { padding: 0.2rem 0.3rem; }
+  body.printing-table table.data thead th { white-space: normal; }
   .table-wrap { overflow: visible; }
   a, button.link { color: #000; text-decoration: none; }
   .seg, .swatch, .col-bar, .badge, .tl-item::before, tr.highlight { print-color-adjust: exact; -webkit-print-color-adjust: exact; }

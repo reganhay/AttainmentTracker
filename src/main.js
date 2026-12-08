@@ -14,6 +14,9 @@ import { renderHeaderStep } from './views/headerStep.js';
 import { renderReadyScreen } from './views/readyScreen.js';
 import { buildModel, modelSummary } from './model/index.js';
 import { initialDashState, renderDashboard } from './views/dashboard.js';
+import { applyFilters } from './dashboard/filters.js';
+import { confirmPrint } from './views/printDialog.js';
+import { buildPrintReport, PERSONAL_FOOTER, PERSONAL_WATERMARK, printSpec, SUMMARY_FOOTER } from './views/printReport.js';
 
 export const APP_VERSION = __APP_VERSION__;
 
@@ -50,7 +53,7 @@ async function openFile(file, error) {
   }
 }
 
-const reset = () => { state = initialState(); render(); };
+const reset = () => { clearPrintReport(); state = initialState(); render(); };
 
 /** Header configs for the included sheets, keeping any already made. */
 function ensureConfigs(sheets, configs) {
@@ -165,6 +168,7 @@ function render() {
       onChange: (patch) => setState({ dash: { ...state.dash, ...patch } }),
       onBack: () => setState({ step: 'ready' }),
       onReset: reset,
+      onPrint: startPrint,
     });
   } else {
     body = renderReadyScreen({
@@ -190,6 +194,7 @@ function render() {
     h('main', { id: 'main', tabindex: '-1', class: state.step === 'dashboard' ? 'wide' : null },
       h('p', { class: 'privacy-notice', role: 'note', 'data-testid': 'privacy-notice' },
         h('strong', {}, 'Data protection:'), ' ', PRIVACY_NOTICE),
+      h('div', { class: 'print-watermark', 'aria-hidden': 'true' }, PERSONAL_WATERMARK),
       h('p', { class: 'print-only print-warning', 'data-testid': 'print-warning' },
         h('strong', {}, 'Contains personal data about pupils. '),
         'Printed ', h('span', { class: 'print-date' }, printDate()), ' from the Attainment Tracker Dashboard. ',
@@ -272,10 +277,60 @@ function showUnexpectedError() {
     ' and open the workbook again.'));
 }
 window.addEventListener('error', showUnexpectedError);
-window.addEventListener('beforeprint', () => {
-  for (const el of document.querySelectorAll('.print-date')) el.textContent = printDate();
-});
 window.addEventListener('unhandledrejection', showUnexpectedError);
+
+// ---- Print buttons (Stage 5b) ------------------------------------------------------
+
+/**
+ * A printed report is built just before printing into #print-root, which is
+ * hidden on screen; while it is there, the print layout shows it instead of
+ * the screen. It is emptied as soon as printing ends (rule P3: no copies kept).
+ */
+const printRoot = h('div', { id: 'print-root', 'data-testid': 'print-root' });
+document.body.append(printRoot);
+const pageStyle = h('style', { id: 'print-page-style' });
+document.head.append(pageStyle);
+let printingReport = false;
+
+function clearPrintReport() {
+  printingReport = false;
+  printRoot.replaceChildren();
+  document.body.classList.remove('printing-report', 'printing-profile', 'printing-table', 'printing-summary');
+}
+
+async function startPrint(kind) {
+  if (state.step !== 'dashboard') return;
+  const filtered = applyFilters(state.model.concerns, state.dash.filters);
+  const ctx = { model: state.model, dash: state.dash, filtered };
+  const spec = printSpec(kind, ctx);
+  const options = await confirmPrint(spec);
+  if (!options || state.step !== 'dashboard') return;
+  clearPrintReport();
+  printRoot.append(buildPrintReport({ kind, ...ctx, options, printedAt: printDate() }));
+  document.body.classList.add('printing-report', `printing-${kind}`);
+  printingReport = true;
+  window.print();
+}
+
+/** Footer on every printed page (Chrome and Edge 131+ draw @page margin boxes). */
+const cssString = (s) => `"${s.replace(/[\\"]/g, '\\$&').replace(/\n/g, ' ')}"`;
+function setPageFooter() {
+  const footer = document.body.classList.contains('printing-summary') ? SUMMARY_FOOTER : PERSONAL_FOOTER;
+  // The concern table has 13 columns: it fits across a landscape page.
+  const size = document.body.classList.contains('printing-table') ? 'size: A4 landscape; ' : '';
+  pageStyle.textContent = `@page { ${size}margin: 14mm 12mm 16mm;
+  @bottom-left { content: ${cssString(`${footer} Printed ${printDate()}.`)}; font: 7.5pt "Segoe UI", system-ui, sans-serif; color: #333; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt "Segoe UI", system-ui, sans-serif; color: #333; }
+}`;
+}
+
+window.addEventListener('beforeprint', () => {
+  // A report left over from a print that never finished must not be printed by Ctrl+P.
+  if (!printingReport) clearPrintReport();
+  for (const el of document.querySelectorAll('.print-date')) el.textContent = printDate();
+  setPageFooter();
+});
+window.addEventListener('afterprint', clearPrintReport);
 
 // Stop the browser opening a file dropped outside the drop zone.
 for (const type of ['dragover', 'drop']) window.addEventListener(type, (e) => e.preventDefault());

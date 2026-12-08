@@ -5,7 +5,7 @@ It lets PTs, DHTs and Guidance staff open the workbook, choose which
 department sheets to include, confirm each sheet's header row, and explore
 concerns linked by pupil across departments.
 
-**Status:** Stage 5 (accessibility, printing, performance and friendly errors) is complete. See [PLAN.md](PLAN.md) for the full plan.
+**Status:** Stage 5b (Print buttons with a warning first, and a counts-only summary) is complete. See [PLAN.md](PLAN.md) for the full plan.
 
 ## Data protection
 
@@ -48,9 +48,20 @@ concerns linked by pupil across departments.
      of every concern row that you can search and sort.
 9. Before sharing your screen or projecting, tick **Mask names** (initials only) and
    **Hide notes**.
-10. To print a pupil profile or a table, use the browser's print (Ctrl+P). The printout leaves
-    out the filters and buttons, shows notes in full and starts with a **personal-data warning**.
-    Keep printouts secure and shred them when no longer needed.
+10. To print, use one of the **Print** buttons. Each shows a warning first and nothing prints
+    until you choose **Print**:
+    - **Print profile…** (in a pupil profile): every concern for the pupil, for a Guidance meeting.
+    - **Print these rows…** (above the table on *Departments & subjects*): **every** row that matches
+      the filters and search, not just the 50 on screen. It prints landscape.
+    - **Print summary (counts only)…** (top of the dashboard): headline numbers and counts by department,
+      subject, level, month and action, with **no** names, candidate numbers, notes or teacher names.
+
+    For a profile or the table you can leave out names (initials instead) and notes. Those printouts
+    carry a **PERSONAL DATA** watermark, a personal-data warning at the top, and a footer with the
+    date printed and page numbers. Keep them secure and shred them when no longer needed. If you
+    choose *Save as PDF*, save it only somewhere approved for pupil data. The dashboard itself never
+    saves a file. The browser's own print (Ctrl+P) still prints the current screen, with the same
+    warning, watermark and footer.
 
 ### Keyboard and screen readers
 
@@ -80,7 +91,7 @@ npm install            # also enables the privacy pre-commit hook
 npm run dev            # live-reload dev server (no CSP in dev mode)
 npm run build          # -> dist/AttainmentDashboard.html (single file)
 npm test               # unit tests
-npm run test:e2e       # build + browser tests (offline, accessibility, printing, 10 × 2,000-row performance)
+npm run test:e2e       # build + browser tests (offline, accessibility, printing, Print buttons, 10 × 2,000-row performance)
 npm run privacy:check  # scan every tracked file for data
 ```
 
