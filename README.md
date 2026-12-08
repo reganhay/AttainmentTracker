@@ -5,7 +5,7 @@ It lets PTs, DHTs and Guidance staff open the workbook, choose which
 department sheets to include, confirm each sheet's header row, and explore
 concerns linked by pupil across departments.
 
-**Status:** Stage 6: release `1.0.0-pilot.3` is ready for a pilot with one department (changes from the first test run with real data, and a clearer pupil profile). See [PLAN.md](PLAN.md) for the full plan.
+**Status:** Stage 6: release `1.0.0-pilot.4` is ready for a pilot with one department (changes from the first test run with real data, a clearer pupil profile, and the same easier reading across the whole dashboard). See [PLAN.md](PLAN.md) for the full plan.
 
 **Documents:** [user guide](docs/USER_GUIDE.md) · [data-protection notes for the DPO](docs/DATA_PROTECTION.md) · [pilot and roll-out plan](docs/PILOT.md)
 
@@ -103,11 +103,11 @@ npm run release        # tests, then build the release into release/ (see below)
 
 ### Making a release
 
-1. Set the version: `npm version 1.0.0-pilot.3 --no-git-tag-version`, and commit.
+1. Set the version: `npm version 1.0.0-pilot.4 --no-git-tag-version`, and commit.
 2. `npm run release`. This runs every test, then builds `release/attainment-dashboard-v<version>/`
    (dashboard, user guide, data-protection notes, licences, release notes, `SHA256SUMS.txt`) and a zip.
    It refuses to build from uncommitted changes, and lists any contacts still to fill in under `docs/`.
-3. To publish it on GitHub, push a matching tag: `git tag v1.0.0-pilot.3 && git push origin v1.0.0-pilot.3`.
+3. To publish it on GitHub, push a matching tag: `git tag v1.0.0-pilot.4 && git push origin v1.0.0-pilot.4`.
    The release workflow tests, builds and attaches the files.
 
 The build is reproducible: the same commit always gives a dashboard with the same SHA-256.

@@ -4,16 +4,20 @@
  */
 import { LEVEL_ORDER } from '../model/concerns.js';
 import { THEME_ORDER } from './themes.js';
+import { CATEGORIES } from '../ingest/values.js';
+import { AWAITING_PT } from '../model/concerns.js';
 
 /** Filters in the order they appear in the filter bar (date range first). */
-export const FILTER_KEYS = ['department', 'subject', 'level', 'teacher', 'theme', 'previousConcern'];
+export const FILTER_KEYS = ['department', 'subject', 'level', 'teacher', 'theme', 'previousConcern', 'teacherAction', 'ptActionLabel'];
 export const FILTER_LABELS = {
   department: 'Department', subject: 'Subject', level: 'Level', teacher: 'Teacher',
-  theme: 'Concern theme', previousConcern: 'Previous concern',
+  theme: 'Concern theme', previousConcern: 'Previous concern', teacherAction: 'Teacher action', ptActionLabel: 'PT action',
 };
+/** Filters always on screen; the rest sit under "More filters". */
+export const PRIMARY_FILTERS = ['department', 'subject', 'teacher'];
 
 export const emptyFilters = () => ({
-  from: '', to: '', department: '', subject: '', level: '', teacher: '', theme: '', previousConcern: '',
+  from: '', to: '', department: '', subject: '', level: '', teacher: '', theme: '', previousConcern: '', teacherAction: '', ptActionLabel: '',
 });
 
 /** yyyy-mm-dd for a UTC date (the model keeps dates at UTC midnight). */
@@ -86,7 +90,10 @@ export function filterOptions(concerns, filters) {
     }
     if (filters[key] && !counts.has(filters[key])) counts.set(filters[key], 0);
     const themeSort = (a, b) => THEME_ORDER.indexOf(a) - THEME_ORDER.indexOf(b);
-    const values = [...counts.keys()].sort(key === 'level' ? levelSort : key === 'theme' ? themeSort : (key === 'department' ? () => 0 : sortText));
+    const fixed = { teacherAction: CATEGORIES.teacherAction, ptActionLabel: [...CATEGORIES.ptAction, AWAITING_PT] }[key];
+    const fixedSort = (a, b) => { const i = (v) => { const n = fixed.indexOf(v); return n < 0 ? fixed.length : n; }; return i(a) - i(b) || sortText(a, b); };
+    const sorter = key === 'level' ? levelSort : key === 'theme' ? themeSort : key === 'department' ? () => 0 : fixed ? fixedSort : sortText;
+    const values = [...counts.keys()].sort(sorter);
     out[key] = values.map((value) => ({ value, count: counts.get(value) }));
   }
   // Departments stay in sheet order.

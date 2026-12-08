@@ -56,12 +56,14 @@ test('a printed table shows long notes in full', async ({ page }) => {
   await openDashboard(page);
   await page.getByTestId('tab-departments').click();
   await page.getByTestId('rows-search').fill('Long fake note');
-  const note = page.getByTestId('long-note');
-  await expect(note.getByRole('button', { name: 'more' })).toBeVisible();
+  const note = page.getByTestId('concern-row').locator('.crow-note');
+  // On screen a one-line preview; on paper the whole note.
+  const clipped = await note.evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(clipped).toBe(true);
   await page.emulateMedia({ media: 'print' });
-  await expect(note.getByRole('button', { name: 'more' })).toBeHidden();
-  await expect(note.locator('span.print-only')).toBeVisible();
-  await expect(note.locator('span.print-only')).toHaveText(LONG_NOTE);
+  await expect(note).toHaveText(LONG_NOTE);
+  expect(await note.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
+  await expect(page.getByTestId('row-toggle')).toBeHidden();
   await expect(page.getByTestId('rows-search')).toBeHidden();
 });
 

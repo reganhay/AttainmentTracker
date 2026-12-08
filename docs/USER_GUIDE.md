@@ -41,21 +41,32 @@ and everything is cleared when you close the window.
 
 ## Using the dashboard
 
-**Filters** at the top (dates, department, subject, level, teacher, concern theme, previous concern) apply to every tab.
-*Clear filters* resets them.
+**Filters** at the top apply to every tab. Dates, department, subject and teacher are always shown. Choose
+**More filters** for a custom date range, level, concern theme, previous concern, teacher action and PT action.
+Each filter in use is shown as a chip under the filters: select its **×** to remove it, or use *Clear filters*.
+
+**Select anything to filter.** A bar in a chart, a department (in *Departments at a glance*, a pupil's row or a
+concern row) filters the whole dashboard to it. Select it again to remove the filter. Each department has the
+same colour on every screen. Select a **teacher's name** anywhere to open their page.
 
 | Tab | What it shows |
 |---|---|
-| **Overview** | Total concerns, pupils, pupils in more than one department, concerns awaiting PT action. **Departments at a glance**: concerns, pupils, concerns awaiting PT action and the longest wait for each department (select a department to filter to it). **Concern themes**: the Attainment Concern column grouped by its wording into attendance, behaviour, results & assessments, effort & engagement, coping with the course, other and not given (select a theme to filter to it). A concern can mention more than one theme. |
-| **Pupils** | Every pupil with concerns, most first. Search by name or candidate number. Show only pupils in several departments or with repeat concerns. Select a pupil to open their **profile**. |
-| **Follow-up** | Concerns with no PT action yet, oldest first, with days waiting. |
-| **Departments & subjects** | Breakdowns by subject, level, teacher and action, and a searchable, sortable table of every concern, including notes. |
+| **Overview** | Total concerns, pupils, pupils in more than one department, concerns awaiting PT action: select a number to see the list behind it. **Departments at a glance**: concerns, pupils, concerns awaiting PT action and the longest wait for each department (select a number awaiting PT action to see those concerns in Follow-up). **Concern themes**: the Attainment Concern column grouped by its wording into attendance, behaviour, results & assessments, effort & engagement, coping with the course, other and not given. A concern can mention more than one theme. |
+| **Pupils** | Every pupil with concerns, most first. Select a column heading to sort, for example by awaiting PT or latest concern. Search by name or candidate number. Show only pupils in several departments, with repeat concerns, or awaiting PT action. Select a pupil to open their **profile**. |
+| **Follow-up** | Concerns with no PT action yet, grouped by department, the longest wait first. The coloured boxes count concerns waiting **4 weeks or more**, **2 to 4 weeks** and **under 2 weeks**; select one to show only those. *Group by: None* gives one list, oldest first. |
+| **Departments & subjects** | Breakdowns by subject, level, teacher and action, and every concern that matches your filters, searchable and sortable. |
+
+Lists of concerns show **one line per concern**, with the start of the teacher's note. **Select a row** (or its ▸)
+to open the full concern: department, subject, level, teacher, and the teacher's and PT's actions and notes in
+full. *Open all details* opens every row on screen.
+
+A **teacher page** shows every concern from one teacher, pupil by pupil, with their departments, subjects and
+levels. **Filter the dashboard to this teacher** applies a teacher filter to every tab.
 
 A **pupil profile** shows every concern for that pupil across all departments as a timeline. Each concern is a
 card showing its department, subject, level and teacher, with the teacher's and PT's actions and notes side by side.
-Each department has its own colour. Use **Group by** to see the concerns from each teacher, subject or department
-together. Concerns outside your current filters are still shown, slightly faded. **Back** (or Escape)
-returns you to where you were.
+Use **Group by** to see the concerns from each teacher, subject or department together. Concerns outside your
+current filters are still shown, slightly faded. **Back** (or Escape) returns you to where you were.
 
 Every chart has **Show as a table**.
 

@@ -201,3 +201,70 @@ export function departmentGlance(concerns, today) {
     oldestWaitingDays: r.oldest == null ? null : Math.max(0, Math.round((t - r.oldest) / DAY)),
   }));
 }
+
+/**
+ * How long a concern has waited for PT action, in bands (most urgent first).
+ * Under 2 weeks, 2 to 4 weeks, 4 weeks or more; undated concerns can't be placed.
+ */
+export const WAIT_BANDS = [
+  { id: 'old', label: '4 weeks or more', short: '4+ weeks', min: 28 },
+  { id: 'mid', label: '2 to 4 weeks', short: '2–4 weeks', min: 14 },
+  { id: 'new', label: 'Under 2 weeks', short: 'Under 2 weeks', min: 0 },
+  { id: 'nodate', label: 'No date', short: 'No date', min: null },
+];
+export function waitBand(days) {
+  if (days == null) return 'nodate';
+  return WAIT_BANDS.find((b) => b.min != null && days >= b.min).id;
+}
+
+/**
+ * Follow-up rows grouped by department, the department with the longest wait first.
+ * @returns {{ department: string, rows: object[], oldestDays: number|null, bands: Record<string, number> }[]}
+ */
+export function followUpGroups(rows) {
+  const groups = new Map();
+  for (const c of rows) {
+    let g = groups.get(c.department);
+    if (!g) { g = { department: c.department, rows: [], oldestDays: null, bands: {} }; groups.set(c.department, g); }
+    g.rows.push(c);
+    if (c.daysWaiting != null && (g.oldestDays == null || c.daysWaiting > g.oldestDays)) g.oldestDays = c.daysWaiting;
+    const b = waitBand(c.daysWaiting);
+    g.bands[b] = (g.bands[b] ?? 0) + 1;
+  }
+  return [...groups.values()].sort((a, b) => (b.oldestDays ?? -1) - (a.oldestDays ?? -1) || b.rows.length - a.rows.length
+    || a.department.localeCompare(b.department));
+}
+
+/** Every concern logged by one teacher, grouped by pupil (most concerns first). */
+export function teacherSummary(concerns, teacher) {
+  const mine = concerns.filter((c) => (c.teacher ?? 'Not given') === teacher)
+    .sort((a, b) => (a.date ? a.date.getTime() : Infinity) - (b.date ? b.date.getTime() : Infinity) || a.excelRow - b.excelRow);
+  const byPupil = new Map();
+  for (const c of mine) {
+    const k = c.candidateNumber ?? '';
+    if (!byPupil.has(k)) byPupil.set(k, []);
+    byPupil.get(k).push(c);
+  }
+  const pupils = [...byPupil].map(([candidateNumber, rows]) => ({ candidateNumber, rows, first: rows[0] }))
+    .sort((a, b) => b.rows.length - a.rows.length
+      || sortText(`${a.first.surname ?? ''} ${a.first.knownAs ?? ''}`, `${b.first.surname ?? ''} ${b.first.knownAs ?? ''}`));
+  return { concerns: mine, pupils };
+}
+
+/** Sort pupil rows by a column of the Pupils table. */
+export function sortPupils(list, key, dir) {
+  const sign = dir === 'asc' ? 1 : -1;
+  const val = {
+    name: (p) => `${p.surname ?? ''} ${p.knownAs ?? ''}`.trim().toLowerCase(),
+    concerns: (p) => p.concernCount,
+    departments: (p) => p.departments.length,
+    awaiting: (p) => p.awaitingPt,
+    latest: (p) => (p.lastDate ? p.lastDate.getTime() : null),
+  }[key] ?? ((p) => p.concernCount);
+  return [...list].sort((a, b) => {
+    const x = val(a); const y = val(b);
+    if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
+    const r = typeof x === 'number' ? x - y : x.localeCompare(y, 'en-GB');
+    return r * sign || b.concernCount - a.concernCount || a.candidateNumber.localeCompare(b.candidateNumber);
+  });
+}

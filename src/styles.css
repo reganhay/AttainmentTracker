@@ -326,7 +326,7 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, summary
   .print-only { display: block; }
   span.print-only { display: inline; }
   .screen-only, .skip-link, .privacy-notice, .privacy-toggles, .filters, .dash-links, .tooltip, .chart-table, .toolbar,
-  button[data-testid$="-more"], [data-testid="profile-back"], .unexpected { display: none !important; }
+  button[data-testid$="-more"], [data-testid="profile-back"], [data-testid="teacher-back"], .unexpected { display: none !important; }
   .app-header { background: none; color: #000; padding: 0 0 0.25rem; border-bottom: 1px solid #000; }
   .app-header .version { display: none; }
   main, main.wide { max-width: none; padding: 0; }
@@ -365,3 +365,116 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, summary
 .theme-note { margin: -0.75rem 0 1.25rem; }
 @media print { .glance .bar, .glance .badge { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 .glance-table th button.link { text-align: left; }
+
+/* ---- Reading the data across the dashboard (1.0.0-pilot.4) ----
+   The same language as the pupil profile everywhere: department colours,
+   chips, compact rows that open into the concern card, and values that
+   can be selected to filter. */
+
+/* Filters: the main ones always on screen, the rest under "More filters". */
+.filters { flex-direction: column; align-items: stretch; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 0.6rem 0.9rem; align-items: flex-end; }
+.filter-row.more { padding-top: 0.6rem; border-top: 1px solid #e2e6ec; }
+.filter select.active { border: 2px solid var(--accent); background: #eef3fa; }
+.more-filters { display: inline-flex; align-items: center; gap: 0.4rem; align-self: flex-end; }
+.count-pill { display: inline-block; min-width: 1.3rem; padding: 0 0.35rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.8rem; font-weight: 700; text-align: center; }
+.filter-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0.5rem 0 1rem; }
+.filter-status-row .filter-status { margin: 0; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.filter-chip { font-size: 0.85rem; padding: 0.15rem 0.6rem; background: #eef3fa; border-color: var(--accent); color: var(--text); }
+.filter-chip .chip-key { color: var(--muted); font-weight: 400; }
+.filter-chip .chip-x { font-size: 1.05rem; line-height: 1; margin-left: 0.15rem; color: var(--muted); }
+.filter-chip:hover .chip-x { color: #b3261e; }
+
+/* Chips that are buttons, and chips inside tables. */
+button.chip { font: inherit; cursor: pointer; color: inherit; }
+.chip.chip-button { font-size: 0.85rem; }
+.chip-button:hover { filter: brightness(0.96); box-shadow: 0 0 0 1px var(--dept, var(--accent)); }
+.chip-button:focus-visible, .row-toggle:focus-visible, .tile-button:focus-visible, .band:focus-visible, .badge-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.chip.pressed { box-shadow: 0 0 0 2px var(--dept, var(--accent)); }
+.chip.pressed::before { content: "✓"; font-weight: 700; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.chip-row .chip, td .chip { font-size: 0.8rem; padding: 0.1rem 0.25rem 0.1rem 0.55rem; }
+td .chip:not(:has(.chip-count)) { padding-right: 0.55rem; }
+.chip-row .chip-count { font-size: 0.75rem; min-width: 1.2rem; }
+
+/* Headline tiles that take you to the list behind the number. */
+.tile-button { font: inherit; text-align: left; cursor: pointer; color: inherit; border: 1px solid #e2e6ec; }
+.tile-button:hover { border-color: var(--accent); background: #eef3fa; }
+.tile-hint { font-size: 0.8rem; color: var(--accent); font-weight: 600; margin-top: 0.15rem; }
+
+/* Selected bars. */
+button.bar-row.selected { background: #eef3fa; box-shadow: inset 3px 0 var(--accent); }
+button.bar-row.selected .bar-label { font-weight: 700; }
+
+/* Departments at a glance: bars in each department's colour. */
+.glance-table .bar { background: var(--dept, var(--series-1)); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.badge-button { border: none; font: inherit; font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
+
+/* How long a concern has waited for PT action. */
+.wait { display: inline-block; white-space: nowrap; font-size: 0.8rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 999px; }
+.wait-old { background: #fde3e3; color: #8a1c1c; }
+.wait-mid { background: #fff1d6; color: #7a4d00; }
+.wait-new { background: #e4f2e5; color: #1e6b23; }
+.wait-nodate { background: #eceef1; color: #4a5260; }
+.wait-text { font-weight: 600; background: none !important; }
+.bands { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.75rem; margin: 0 0 1rem; }
+.band { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; padding: 0.6rem 0.9rem; border-radius: 6px; border: 1px solid transparent; border-left-width: 6px; font: inherit; text-align: left; cursor: pointer; }
+.band-value { font-size: 1.5rem; font-weight: 700; }
+.band-label { font-size: 0.85rem; }
+.band-old { background: #fdf0f0; border-color: #b3261e; color: #8a1c1c; }
+.band-mid { background: #fff8e8; border-color: #a86b00; color: #7a4d00; }
+.band-new { background: #f0f8f0; border-color: #2e7d32; color: #1e6b23; }
+.band-nodate { background: #f3f4f6; border-color: #8a8f98; color: #4a5260; }
+.band.selected { box-shadow: 0 0 0 2px currentColor; }
+.band:hover { filter: brightness(0.97); }
+
+/* Follow-up, grouped by department. */
+.fu-groups { display: flex; flex-direction: column; gap: 1.25rem; }
+.fu-group { background: var(--surface); border: 1px solid #d5dbe3; border-top: 5px solid var(--dept); border-radius: 6px; padding: 0.75rem 1rem; }
+.fu-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.9rem; margin-bottom: 0.5rem; }
+.fu-name { margin: 0; font-size: 1.1rem; color: var(--dept); }
+.fu-count { font-weight: 600; }
+.fu-bands { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.fu-actions { margin-left: auto; }
+.fu-more { margin: 0.5rem 0 0; }
+
+/* Compact concern rows that open into the concern card. */
+table.clist { font-size: 0.875rem; }
+table.clist td { vertical-align: middle; }
+table.clist thead th.col-toggle, table.clist td.col-toggle { width: 2rem; padding-right: 0; }
+.crow td.col-toggle { box-shadow: inset 5px 0 var(--dept); padding-left: 0.6rem; }
+.crow { cursor: pointer; }
+.crow:hover { background: #f5f8fc; }
+.crow.open { background: var(--dept-bg); }
+.crow.open td { border-bottom-color: transparent; }
+.crow.outside { opacity: 0.65; }
+.row-toggle { border: none; background: none; padding: 0.1rem 0.3rem; color: var(--dept); font-size: 1rem; line-height: 1; }
+.crow-main { display: block; }
+.crow-sub { display: block; font-size: 0.8rem; color: var(--muted); }
+.crow .badge-repeat { margin-left: 0; margin-top: 0.15rem; }
+.crow-note { display: block; max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: var(--muted); }
+td.col-date, td.col-waiting { white-space: nowrap; }
+.crow-detail > td { padding: 0 0.55rem 0.75rem; background: var(--dept-bg); box-shadow: inset 5px 0 var(--dept); }
+.crow-card { background: var(--surface); border: 1px solid #d5dbe3; border-radius: 6px; padding: 0.6rem 0.9rem 0.5rem; }
+.crow-card .tl-fields { margin-top: 0; }
+.teacher-link { text-align: left; }
+
+/* Pupils table. */
+table.pupils td { vertical-align: middle; }
+.pupil-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.15rem; font-size: 0.8rem; color: var(--muted); }
+.pupil-meta .badge { margin-left: 0; }
+.count-strong { font-weight: 700; font-size: 1rem; }
+
+@media print {
+  .crow-note { white-space: pre-wrap; max-width: none; overflow: visible; }
+  .row-toggle, .bands, .fu-actions, .fu-more, [data-testid="teacher-filter"], [data-testid$="-expand-all"] { display: none !important; }
+  .crow td.col-toggle, .crow-detail > td, .crow.open, .wait, .fu-group, .chip { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .crow.outside { opacity: 1; }
+}
+.chip { white-space: nowrap; }
+table.clist.fixed { table-layout: fixed; }
+table.clist.fixed td { overflow-wrap: anywhere; }
+table.clist.fixed .crow-note { max-width: 100%; }
+/* Column headings shown once for a run of lists; still read by screen readers. */
+thead.visually-hidden-head th { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

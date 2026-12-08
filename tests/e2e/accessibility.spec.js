@@ -65,6 +65,15 @@ test('every screen passes the automated WCAG 2.1 AA checks', async ({ page }) =>
   await page.getByTestId('pupil-link').first().click();
   await expect(page.getByTestId('profile')).toBeVisible();
   await expectNoViolations(page, 'profile');
+  await page.getByTestId('pf-teachers').getByRole('button').first().click();
+  await expect(page.getByTestId('teacher')).toBeVisible();
+  await page.getByTestId('row-toggle').first().click();
+  await expectNoViolations(page, 'teacher page with a row open');
+  await page.getByTestId('tab-departments').click();
+  await page.getByTestId('more-filters').click();
+  await page.getByTestId('chart-levels').locator('.bar-row').first().click();
+  await page.getByTestId('row-toggle').first().click();
+  await expectNoViolations(page, 'more filters, a filter chip and an open row');
 });
 
 test('keyboard: skip link, focus follows each screen, arrow keys on tabs, focus returns from a profile', async ({ page }) => {

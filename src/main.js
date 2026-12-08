@@ -212,7 +212,7 @@ function printDate() {
 // ---- Keyboard focus and screen-reader announcements (Stage 5) ----------------
 
 const HEADINGS = { load: 'load-heading', sheets: 'sheets-heading', headers: 'headers-heading', ready: 'ready-heading', dashboard: 'dashboard-heading' };
-let shown = { step: 'load', profile: null, tab: 'overview' };
+let shown = { step: 'load', profile: null, teacher: null, teacherState: null, tab: 'overview' };
 
 function focusById(id) {
   const el = id && document.getElementById(id);
@@ -224,18 +224,29 @@ function focusById(id) {
 /**
  * Where focus goes after a render:
  * - a new screen: its heading, so a screen reader reads where you are;
- * - a pupil profile opened: the pupil's name; closed: the link that opened it;
+ * - a pupil profile or teacher page opened: its heading; closed: the link that opened it;
  * - otherwise the element that had focus (found again by id), or the element
  *   it names in data-focus-after when it has gone or been disabled.
  */
 function restoreFocus({ focusedId, focusAfter, caret }) {
   const before = shown;
-  const profile = state.step === 'dashboard' ? state.dash.profile : null;
-  shown = { step: state.step, profile, tab: state.dash.tab };
+  const onDash = state.step === 'dashboard';
+  const profile = onDash ? state.dash.profile : null;
+  const teacher = onDash && !profile ? state.dash.teacher : null;
+  // teacherState is the teacher page underneath a profile too, so returning to it from a profile isn't "opening" it.
+  const teacherState = onDash ? state.dash.teacher : null;
+  shown = { step: state.step, profile, teacher, teacherState, tab: state.dash.tab };
   if (before.step !== state.step) { focusById(HEADINGS[state.step]); return; }
   if (profile && profile !== before.profile) { focusById('profile-heading'); return; }
+  if (teacher && teacher !== before.teacherState) { focusById('teacher-heading'); return; }
   if (!profile && before.profile) {
     const link = document.querySelector(`#dash-panel [data-cn="${CSS.escape(before.profile)}"]`);
+    if (link) { link.focus(); return; }
+    if (!focusById(teacher ? 'teacher-heading' : `tab-${state.dash.tab}`)) focusById(`tab-${state.dash.tab}`);
+    return;
+  }
+  if (!teacher && before.teacher) {
+    const link = document.querySelector(`#dash-panel [data-teacher="${CSS.escape(before.teacher)}"]`);
     if (link) { link.focus(); return; }
     focusById(`tab-${state.dash.tab}`);
     return;

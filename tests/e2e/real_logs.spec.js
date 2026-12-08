@@ -52,6 +52,8 @@ test('template rows are skipped and typed concerns are grouped into themes', asy
 
   // Selecting a theme filters the dashboard; the filter lists themes, not every typed entry.
   await themes.getByRole('button', { name: /^Attendance \d/ }).click();
+  await expect(page.getByTestId('filter-chips')).toContainText('Concern theme: Attendance');
+  await page.getByTestId('more-filters').click();
   await expect(page.getByTestId('filter-theme')).toHaveValue('Attendance');
   const options = (await page.getByTestId('filter-theme').locator('option').allTextContents()).map((t) => t.replace(/ \(\d+\)$/, ''));
   expect(options.length).toBeLessThanOrEqual(8);

@@ -100,6 +100,9 @@ test('full journey: load, exclude a sheet, confirm headers, filter and open a pu
 
   // A date range.
   await page.getByTestId('clear-filters').click();
+  // From and To sit under "More filters".
+  await expect(page.getByTestId('filter-from')).toHaveCount(0);
+  await page.getByTestId('more-filters').click();
   await page.getByTestId('filter-from').fill('2026-10-01');
   await page.getByTestId('filter-to').fill('2026-10-31');
   await page.getByTestId('filter-to').blur();
@@ -114,7 +117,7 @@ test('full journey: load, exclude a sheet, confirm headers, filter and open a pu
   const counts = new Map();
   for (const c of concerns) counts.set(c.candidateNumber, (counts.get(c.candidateNumber) ?? 0) + 1);
   const top = [...counts].sort((a, b) => b[1] - a[1])[0];
-  await expect(page.getByTestId('pupil-row').first().locator('td').nth(2)).toHaveText(String(top[1]));
+  await expect(page.getByTestId('pupil-row').first().locator('[data-col="concerns"]')).toHaveText(String(top[1]));
   await page.getByTestId('pupil-search').fill(top[0]);
   await expect(page.getByTestId('pupil-row')).toHaveCount(1);
   await page.getByTestId('pupil-row').getByTestId('pupil-link').click();
@@ -156,11 +159,27 @@ test('follow-up list, whole-sheet table and closing the file', async ({ page }) 
   // Follow-up: every concern without a PT action, oldest first.
   await page.getByTestId('tab-followup').click();
   const awaiting = concerns.filter((c) => c.ptAction == null).sort((a, b) => a.date - b.date);
-  await expect(page.getByTestId('followup-summary')).toHaveText(`${awaiting.length} concerns have no PT action yet, oldest first.`);
-  const shownRows = Math.min(awaiting.length, 50);
+  await expect(page.getByTestId('followup-summary')).toHaveText(`${awaiting.length} concerns have no PT action yet.`);
+  // Grouped by department, longest wait first, up to 10 rows a group until "Show all".
+  const byDept = new Map();
+  for (const c of awaiting) byDept.set(c.department, (byDept.get(c.department) ?? 0) + 1);
+  await expect(page.getByTestId('followup-group')).toHaveCount(byDept.size);
+  const shownRows = [...byDept.values()].reduce((n, k) => n + Math.min(k, 10), 0);
   await expect(page.getByTestId('followup-row')).toHaveCount(shownRows);
   const dd = (d) => `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
-  await expect(page.getByTestId('followup-row').first().locator('td').first()).toHaveText(dd(awaiting[0].date));
+  await expect(page.getByTestId('followup-row').first().locator('[data-col="date"]')).toHaveText(dd(awaiting[0].date));
+  await expect(page.getByTestId('followup-group').first()).toContainText(awaiting[0].department);
+  // Wait bands: 4 weeks or more, 2 to 4 weeks, under 2 weeks (today is the run date).
+  const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
+  const old = awaiting.filter((c) => Math.round((today - c.date.getTime()) / 86400000) >= 28);
+  await expect(page.getByTestId('band-old')).toContainText(String(old.length));
+  await page.getByTestId('band-old').click();
+  await expect(page.getByTestId('band-old')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('followup-summary')).toContainText(`Showing the ${old.length} waiting 4 weeks or more.`);
+  await page.getByTestId('followup-group-by').selectOption('none');
+  await expect(page.getByTestId('followup-group')).toHaveCount(0);
+  await expect(page.getByTestId('followup-row')).toHaveCount(Math.min(old.length, 50));
+  await page.getByTestId('band-old').click();
 
   // Departments & subjects: charts and the whole-sheet table with notes.
   await page.getByTestId('tab-departments').click();
@@ -175,24 +194,26 @@ test('follow-up list, whole-sheet table and closing the file', async ({ page }) 
   await page.getByTestId('rows-more').click();
   await expect(page.getByTestId('concern-row')).toHaveCount(Math.min(100, concerns.length));
 
-  // Long notes expand on click.
+  // Each row opens into the full concern card, with notes in full.
   // Typing re-renders the page on every key; focus and caret stay in the box.
   await page.getByTestId('rows-search').click();
   await page.getByTestId('rows-search').pressSequentially('Long fake note');
   await expect(page.getByTestId('rows-search')).toBeFocused();
   await expect(page.getByTestId('rows-search')).toHaveValue('Long fake note');
   await expect(page.getByTestId('concern-row')).toHaveCount(1);
-  const note = page.getByTestId('long-note');
-  const onScreen = note.locator('span.screen-only');
-  await expect(onScreen).not.toContainText(LONG_NOTE);
-  await note.getByRole('button', { name: 'more' }).click();
-  await expect(onScreen).toContainText(LONG_NOTE);
+  await expect(page.getByTestId('row-detail')).toHaveCount(0);
+  await page.getByTestId('row-toggle').click();
+  await expect(page.getByTestId('row-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('row-toggle')).toBeFocused();
+  await expect(page.getByTestId('row-detail')).toContainText(LONG_NOTE);
+  await page.getByTestId('concern-row').locator('[data-col="date"]').click(); // the row itself closes it too
+  await expect(page.getByTestId('row-detail')).toHaveCount(0);
 
   // Sort by date, oldest first.
   await page.getByTestId('rows-search').fill('');
   await page.locator('button.sort[data-sort="date"]').click();
   const oldest = [...concerns].sort((a, b) => a.date - b.date)[0];
-  await expect(page.getByTestId('concern-row').first().locator('td').first()).toHaveText(dd(oldest.date));
+  await expect(page.getByTestId('concern-row').first().locator('[data-col="date"]')).toHaveText(dd(oldest.date));
 
   // Hidden notes are not searchable.
   await page.getByTestId('toggle-hideNotes').check();
@@ -203,6 +224,96 @@ test('follow-up list, whole-sheet table and closing the file', async ({ page }) 
   await page.getByTestId('close-file').click();
   await expect(page.getByTestId('file-input')).toBeAttached();
   await expect(page.getByTestId('dashboard')).toHaveCount(0);
+  await check();
+});
+
+test('select anything to filter: bars, chips and removable filter chips', async ({ page }) => {
+  const check = guard(page);
+  await openDashboard(page);
+
+  // A theme bar filters; selecting it again removes the filter.
+  const bar = page.getByTestId('chart-themes').locator('.bar-row').first();
+  await bar.click();
+  await expect(page.getByTestId('filter-chips')).toContainText('Concern theme: Attendance');
+  await expect(page.getByTestId('chart-themes').locator('.bar-row').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('more-filters')).toContainText('1');
+  await page.getByTestId('chart-themes').locator('.bar-row').first().click();
+  await expect(page.getByTestId('filter-chips')).toHaveCount(0);
+
+  // A department chip on the Pupils tab filters, and the chip above the tabs removes it.
+  await page.getByTestId('tab-pupils').click();
+  const dept = kept[0];
+  await page.getByTestId('pupil-row').locator('[data-col="departments"]').getByRole('button', { name: dept }).first().click();
+  await expect(page.getByTestId('filter-department')).toHaveValue(dept);
+  const inDept = concerns.filter((c) => c.department === dept);
+  await expect(page.getByTestId('filter-status')).toContainText(`Showing ${inDept.length} of ${concerns.length} concerns.`);
+  await page.getByTestId('remove-department').click();
+  await expect(page.getByTestId('filter-department')).toHaveValue('');
+  await expect(page.getByTestId('filter-preset')).toBeFocused();
+
+  // Subject and level bars, teacher action and PT action bars all filter.
+  await page.getByTestId('tab-departments').click();
+  await page.getByTestId('chart-levels').locator('.bar-row').first().click();
+  await expect(page.getByTestId('filter-chips')).toContainText('Level:');
+  await page.getByTestId('chart-pt-action').locator('.bar-row').first().click();
+  await expect(page.getByTestId('filter-chips')).toContainText('PT action:');
+  await page.getByTestId('more-filters').click();
+  await expect(page.getByTestId('filter-ptActionLabel')).not.toHaveValue('');
+  await page.getByTestId('clear-filters').click();
+
+  // Overview tiles take you to the list behind the number.
+  await page.getByTestId('tab-overview').click();
+  await page.getByTestId('ov-multi').click();
+  await expect(page.getByTestId('pupil-filter')).toHaveValue('multi');
+  await expect(page.getByTestId('pupil-count')).toHaveText(`${multiDept(concerns)} of ${distinct(concerns, (c) => c.candidateNumber)} pupils`);
+  await page.getByTestId('tab-overview').click();
+  await page.getByTestId('ov-awaiting').click();
+  await expect(page.getByTestId('tab-followup')).toHaveAttribute('aria-selected', 'true');
+
+  // Sorting the pupils by latest concern.
+  await page.getByTestId('tab-pupils').click();
+  await page.locator('#pupil-sort-latest').click();
+  const latest = [...concerns].sort((a, b) => b.date - a.date)[0];
+  await expect(page.getByTestId('pupil-row').first().locator('[data-col="latest"]'))
+    .toHaveText(`${String(latest.date.getUTCDate()).padStart(2, '0')}/${String(latest.date.getUTCMonth() + 1).padStart(2, '0')}/${latest.date.getUTCFullYear()}`);
+  await check();
+});
+
+test('teacher page: every concern from a teacher, by pupil, and back', async ({ page }) => {
+  const check = guard(page);
+  await openDashboard(page);
+  await page.getByTestId('tab-departments').click();
+  const link = page.getByTestId('concern-row').first().getByTestId('teacher-link');
+  const teacher = await link.textContent();
+  await link.click();
+  await expect(page.getByTestId('teacher-name')).toHaveText(teacher);
+  await expect(page.locator('#teacher-heading')).toBeFocused();
+  const mine = concerns.filter((c) => c.teacher === teacher);
+  await expect(page.getByTestId('tc-concerns')).toContainText(String(mine.length));
+  await expect(page.getByTestId('tc-pupils')).toContainText(String(distinct(mine, (c) => c.candidateNumber)));
+  await expect(page.getByTestId('teacher-group')).toHaveCount(distinct(mine, (c) => c.candidateNumber));
+  await expect(page.getByTestId('teacher-row')).toHaveCount(mine.length);
+
+  // A pupil opens their profile; Back returns to the teacher page and to that pupil.
+  await page.getByTestId('teacher-group').first().getByTestId('pupil-link').click();
+  await expect(page.getByTestId('profile')).toBeVisible();
+  await page.getByTestId('profile-back').click();
+  await expect(page.getByTestId('teacher')).toBeVisible();
+  await expect(page.getByTestId('teacher-group').first().getByTestId('pupil-link')).toBeFocused();
+
+  // Filter the dashboard to the teacher, then Escape returns to the tab and the link that opened the page.
+  await page.getByTestId('teacher-filter').click();
+  await expect(page.getByTestId('filter-teacher')).toHaveValue(teacher);
+  await page.getByTestId('teacher-name').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('all-rows')).toBeVisible();
+  await expect(page.getByTestId('rows-count')).toHaveText(`${mine.length} rows`);
+  await expect(page.locator(`[data-teacher="${teacher}"]`).first()).toBeFocused();
+
+  // A teacher chip in a pupil profile opens the teacher page too.
+  await page.getByTestId('concern-row').first().getByTestId('pupil-link').click();
+  await page.getByTestId('pf-teachers').getByRole('button', { name: teacher }).click();
+  await expect(page.getByTestId('teacher-name')).toHaveText(teacher);
   await check();
 });
 

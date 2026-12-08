@@ -42,7 +42,7 @@ const empty = () => h('p', { class: 'muted chart-empty' }, 'No concerns match th
  * @param {{ title: string, testid: string, rows: { key: string, total: number, parts?: Record<string, number> }[],
  *   stacked?: boolean, onSelect?: (key: string) => void, selectHint?: string, unit?: string }} o
  */
-export function barChart({ title, testid, rows, stacked = false, onSelect = null, selectHint = '', unit = 'concerns', focusAfter = null }) {
+export function barChart({ title, testid, rows, stacked = false, onSelect = null, selectHint = '', unit = 'concerns', focusAfter = null, selected = null }) {
   const max = Math.max(1, ...rows.map((r) => r.total));
   const series = stacked ? SERIES.filter((s) => rows.some((r) => r.parts?.[s])) : [];
   const body = rows.map((r) => {
@@ -63,7 +63,7 @@ export function barChart({ title, testid, rows, stacked = false, onSelect = null
     const summary = stacked ? series.filter((s) => r.parts?.[s]).map((s) => `${s} ${r.parts[s]}`).join(', ') : '';
     // The accessible name starts with the visible label and value, then adds
     // the unit, the split by type and the hint for screen readers.
-    const extra = ` ${unit}${summary ? ` (${summary})` : ''}${onSelect ? `. ${selectHint}` : ''}`;
+    const extra = ` ${unit}${summary ? ` (${summary})` : ''}${onSelect && selectHint ? `. ${selectHint}` : ''}`;
     const inner = [
       h('span', { class: 'bar-label' }, label), ' ',
       h('span', { class: 'bar-track', 'aria-hidden': 'true' }, bar),
@@ -71,7 +71,11 @@ export function barChart({ title, testid, rows, stacked = false, onSelect = null
       h('span', { class: 'visually-hidden' }, extra),
     ];
     return onSelect
-      ? h('button', { type: 'button', class: 'bar-row', 'data-focus-after': focusAfter, ...tip(fmt(r.total), `${label} (${unit})`), onclick: () => onSelect(label) }, inner)
+      ? h('button', {
+        type: 'button', id: `${testid}-bar-${rows.indexOf(r)}`, class: `bar-row${selected === label ? ' selected' : ''}`,
+        'aria-pressed': String(selected === label), 'data-focus-after': focusAfter,
+        ...tip(fmt(r.total), `${label} (${unit})`), onclick: () => onSelect(label),
+      }, inner)
       : h('div', { class: 'bar-row', role: 'listitem', tabindex: '0', ...tip(fmt(r.total), `${label} (${unit})`) }, inner);
   });
 
