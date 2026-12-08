@@ -50,7 +50,7 @@ The example workbook (`attainment_log_FAKE.xlsx`, **not committed**) has one she
 
 | Column | Type | Values in example | Notes |
 |---|---|---|---|
-| Candidate Number | text (9 digits) | e.g. `495931034` | **Join key across sheets.** Stored as text. Leading zeros must be kept. |
+| Candidate Number | text (9 digits) | e.g. `#########` (9 digits) | **Join key across sheets.** Stored as text. Leading zeros must be kept. |
 | Known As | text | | Personal data |
 | Surname | text | | Personal data |
 | Subject | category | 9 subjects | |
@@ -110,7 +110,7 @@ AttainmentTracker/
 
 Each stage ends with something working that can be demonstrated and tested using synthetic data only.
 
-### Stage 0: Foundations and safeguards
+### Stage 0: Foundations and safeguards ✅ complete (2026-12-08)
 - Repo skeleton, README, licence, `.gitignore` (done). The supplied fake workbook is in `tests/fixtures/` (done).
 - Pre-commit hook and CI workflow that fail on any spreadsheet or data file, or on 9-digit numbers in committed text.
 - **Synthetic data generator**: builds workbooks with the same structure, a configurable number of sheets, **different header rows on each sheet**, extra title rows, blank rows, and edge cases (leading-zero candidate numbers, numeric-typed candidate numbers, blank PT Action, mismatched names).
@@ -118,9 +118,15 @@ Each stage ends with something working that can be demonstrated and tested using
 
 **Done when:** the hook blocks a test `.xlsx`, the generator produces a workbook, and an empty page builds and opens offline.
 
+**Delivered:**
+- `tools/privacy_check.mjs`: blocks data files and 9-digit numbers. Used by `.githooks/pre-commit` (enabled by `npm install`) and by CI (`.github/workflows/ci.yml`).
+- `tools/make_fake_workbook.mjs`: seeded generator with an answer key. It includes random header rows (2–7), Instructions/Lookups/Class List sheets and seven edge cases.
+- Vite + `vite-plugin-singlefile` build → `dist/AttainmentDashboard.html`. The CSP is added at build time.
+- 27 unit tests (Vitest) and 3 browser tests (Playwright). The browser tests check: no network requests, no storage, the file is self-contained, and the CSP blocks fetch/XHR/beacon/image requests.
+
 ### Stage 1: Load the workbook and choose sheets
 - File picker plus drag-and-drop. The file is read into memory only.
-- Lists every sheet with its row count and title cell (row 1), plus a **hidden-sheet** indicator.
+- Lists every sheet with its row count and title cell (row 1), plus a **hidden-sheet** indicator if the reader library exposes it (to check in Stage 1).
 - **Non-department sheets** (lookup lists, instructions, etc.) are detected automatically and **excluded by default**. A sheet counts as a department sheet only if it has a row containing the expected column headers. The user can override either way.
 - The user **ticks the sheets to exclude** (or include). Shortcut buttons: "Select all departments" and "Only my department". A department-only file (one sheet) works the same way.
 - Clear on-screen notice: *"Data stays on this device and is cleared when you close this window."*
@@ -215,3 +221,5 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 | 2026-12-08 | Q7: Settings profiles will be saved (no pupil data). |
 | 2026-12-08 | Q8: Priorities undecided. Using the proposed build order in Stage 4. |
 | 2026-12-08 | Q9: The supplied fake workbook may be committed as a test fixture (`tests/fixtures/attainment_log_FAKE.xlsx`). |
+| 2026-12-08 | Spreadsheet reader: **read-excel-file** (maintained, no audit findings), not SheetJS. The npm copy of SheetJS is outdated, with known vulnerabilities, and its current version is only on SheetJS's own server, which this environment can't reach. **write-excel-file** (pinned 4.1.1, dev only) is used by the generator. |
+| 2026-12-08 | Charts library to be chosen in Stage 4 (it must be bundled, with no CDN). |

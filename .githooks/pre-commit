@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks commits that could contain pupil data (see PLAN.md, section 2).
+# Enabled automatically by "npm install" (git config core.hooksPath .githooks).
+exec node "$(git rev-parse --show-toplevel)/tools/privacy_check.mjs" --staged

@@ -1,0 +1,66 @@
+# Attainment Tracker Dashboard
+
+An offline dashboard for the school's attainment-log workbook (`.xlsx`).
+It lets PTs, DHTs and Guidance staff open the workbook, choose which
+department sheets to include, confirm each sheet's header row, and explore
+concerns linked by pupil across departments.
+
+**Status:** Stage 0 (foundations) is complete. See [PLAN.md](PLAN.md) for the full plan.
+
+## Data protection
+
+> Pupil data is **never** stored in this repository or on shared drives.
+> It is only ever opened on a council device, through the dashboard.
+
+- The dashboard is **one HTML file**. It opens in Edge or Chrome and needs no installation.
+- The workbook is read **into memory only**. Nothing is uploaded or saved, and closing the window clears it.
+- The page has a Content-Security-Policy that **blocks all network access**.
+  Automated tests confirm that the page makes no requests and stores nothing.
+- The repository **refuses data files**. `.gitignore` blocks spreadsheets and CSVs.
+  A pre-commit hook and CI reject any data file and any 9-digit (candidate) number.
+- Only clearly fake fixtures are allowed: `tests/fixtures/*FAKE*.xlsx`.
+
+## Using the dashboard
+
+1. Get `AttainmentDashboard.html` from a release (or build it: see below).
+2. Save it on the council device and double-click it to open it in your browser.
+3. Open the attainment-log workbook from your local or council drive. (Available from Stage 1.)
+
+## Development
+
+Needs Node.js 22+ (developer machines only, not end users).
+
+```bash
+npm install            # also enables the privacy pre-commit hook
+npm run dev            # live-reload dev server (no CSP in dev mode)
+npm run build          # -> dist/AttainmentDashboard.html (single file)
+npm test               # unit tests
+npm run test:e2e       # build + browser tests (offline / no-network checks)
+npm run privacy:check  # scan every tracked file for data
+```
+
+### Fake data
+
+```bash
+npm run fake -- --out data/attainment_log_FAKE.xlsx --seed 7 --departments 4 --rows 150
+```
+
+This creates a workbook with the real column layout and made-up pupils. It includes:
+
+- a different header row on each sheet
+- extra non-department sheets (Instructions, Lookups, Class List)
+- edge cases: a leading-zero candidate number, a candidate number stored as a number,
+  blank rows, stray spaces, a name mismatch, a date typed as text, and a duplicate row
+
+The `data/` folder is git-ignored. The command prints an "answer key" (sheets, header rows, counts) for checking.
+
+### Layout
+
+```
+src/            dashboard source (bundled into one HTML file)
+tools/          fake-data generator, privacy check
+tests/unit/     Vitest unit tests
+tests/e2e/      Playwright browser tests against the built file
+tests/fixtures/ fake workbooks only (name must contain FAKE)
+.githooks/      pre-commit privacy hook
+```
