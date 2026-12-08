@@ -1,0 +1,32 @@
+# ------------------------------------------------------------------
+# DATA PROTECTION: pupil data must NEVER be committed to this repo.
+# Block every spreadsheet / data export format by default.
+# Synthetic test fixtures are generated at test time (see PLAN.md).
+# ------------------------------------------------------------------
+*.xlsx
+*.xlsm
+*.xls
+*.xlsb
+*.ods
+*.csv
+*.tsv
+*.json.data
+*.parquet
+*.sqlite
+*.db
+~$*
+
+# Local working folders (never commit)
+data/
+private/
+exports/
+
+# Tooling
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db
+test-results/
+playwright-report/
