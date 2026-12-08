@@ -160,13 +160,22 @@ Each stage ends with something working that can be demonstrated and tested using
 - After all sheets are confirmed, a "Ready" screen shows the number of concern rows. Stages 3–4 take over from there.
 - 29 new unit tests (tricky header cases: shifted columns, instruction rows naming columns, lookup rows, a header on row 20, renamed columns, duplicates; values; validation; profiles) and 4 new browser tests (masking, confirming, wrong row, mapping, hand-picked sheet, saving and reloading a profile, rejecting a bad profile).
 
-### Stage 3: Data model and linking
+### Stage 3: Data model and linking ✅ complete (2026-12-08)
 - Combine all included sheets into one in-memory table, adding `Department` (the sheet name) and a stable row id.
 - Normalise: candidate number as zero-padded text, dates as dates, trimmed categories, Level as an ordered category, and blank PT Action shown as "Awaiting PT".
 - Build a **pupil index**: per candidate number, their name, departments, subjects, concern count, first and last concern date, and concern types.
 - Data-quality flags: the same candidate number with different names, duplicate rows, and dates outside the session.
 
 **Done when:** unit tests confirm the joins and counts match the generator's known answers.
+
+**Delivered:**
+- `src/model/concerns.js`: combines the confirmed sheets into one list of concern rows. Each row gets `department` (the sheet name), its Excel row number and a stable id (`<sheet>!<row>`). Candidate numbers are 9-digit text (lost leading zeros restored), dates are dates (real, UK text or serial), categories use their usual spelling (unknown values are kept as typed, trimmed), Level carries an order (`levelRank`, N3 = 0 … Advanced Higher = 4), and a blank PT Action becomes `awaitingPt` / "Awaiting PT". Notes keep their line breaks.
+- `src/model/pupils.js`: the **pupil index**. For each candidate number: the name shown (the most common spelling; every spelling is kept), departments, subjects, concern count, concerns per department, concern types, how many await PT action, first and last concern date, and the row ids. Rows with no usable candidate number are left out of the index and flagged.
+- `src/model/quality.js`: data-quality flags. Same candidate number with different names (ignoring capitals), exact duplicate rows (same sheet, every column; both are still counted), dates outside the school session (1 Aug – 31 Jul, worked out from the dates), dates in the future, rows that can't be linked, and missing or unreadable dates.
+- `src/model/index.js`: `buildModel()` and `modelSummary()` (headline counts only).
+- The **Ready** screen now builds the model and shows pupils, pupils in more than one department, pupils in three or more, concerns awaiting PT action, the date range and session, and the data-quality list. It shows **sheet names, row numbers and counts only**: no names, candidate numbers or notes.
+- The generator's answer key now includes `multiDepartmentPupils`, `awaitingPt` and `session`.
+- 19 new unit tests. Three generated workbooks (1, 3 and 5 departments, different header rows) are checked pupil by pupil against the generator: concern counts, departments, subjects and first/last dates. The supplied fixture gives 300 concerns, 72 pupils, 58 in more than one department and 44 awaiting PT, as in Section 3. Browser tests check the Ready screen and its flags.
 
 ### Stage 4: Dashboard v1 (core views)
 Global filters at the top: Department, Subject, Level, Teacher, Concern type, Date range, Previous Concern.
@@ -241,5 +250,6 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 | 2026-12-08 | Q9: The supplied fake workbook may be committed as a test fixture (`tests/fixtures/attainment_log_FAKE.xlsx`). |
 | 2026-12-08 | Spreadsheet reader: **read-excel-file** (maintained, no audit findings), not SheetJS. The npm copy of SheetJS is outdated, with known vulnerabilities, and its current version is only on SheetJS's own server, which this environment can't reach. **write-excel-file** (pinned 4.1.1, dev only) is used by the generator. |
 | 2026-12-08 | Charts library to be chosen in Stage 4 (it must be bundled, with no CDN). |
+| 2026-12-08 | Stage 3: duplicate rows and name mismatches are **flagged, not fixed**. Every row is still counted, and the most common spelling of a name is shown. The session runs 1 Aug – 31 Jul and is worked out from the dates. |
 | 2026-12-08 | Stage 2: profiles store column **letters**, not header text, so a profile can never carry a cell value. Dates typed as text are read in UK order (dd/mm/yyyy) only. A number stored with 7–8 digits is treated as a candidate number that lost its leading zero(s), and padded back to 9. |
 | 2026-12-08 | Stage 1: hidden sheets are read from `xl/workbook.xml` with `fflate` (pinned 0.8.4), because read-excel-file does not report them. Department-sheet test: Candidate Number plus at least 9 of the 13 expected columns. |

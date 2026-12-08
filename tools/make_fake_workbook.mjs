@@ -250,6 +250,8 @@ export function generateDataset({
   const sheetOrder = [...(others[0] ? [others[0]] : []), ...sheets, ...others.slice(1)];
 
   const pupilIds = new Set(concerns.map((c) => c.candidateNumber));
+  const deptsByPupil = new Map();
+  for (const c of concerns) (deptsByPupil.get(c.candidateNumber) ?? deptsByPupil.set(c.candidateNumber, new Set()).get(c.candidateNumber)).add(c.department);
   const hidden = sheetOrder.map((s) => s.name).filter((n) => hiddenSheets?.includes(n));
   return {
     seed,
@@ -263,6 +265,9 @@ export function generateDataset({
       hiddenSheets: hidden,
       concernCount: concerns.length,
       pupilCount: pupilIds.size,
+      multiDepartmentPupils: [...deptsByPupil.values()].filter((d) => d.size > 1).length,
+      awaitingPt: concerns.filter((c) => c.ptAction == null).length,
+      session,
     },
   };
 }

@@ -11,6 +11,8 @@ import { saveTextFile } from './views/files.js';
 import { renderLoadScreen } from './views/loadScreen.js';
 import { renderSheetPicker } from './views/sheetPicker.js';
 import { renderHeaderStep } from './views/headerStep.js';
+import { renderReadyScreen } from './views/readyScreen.js';
+import { buildModel, modelSummary } from './model/index.js';
 
 export const APP_VERSION = __APP_VERSION__;
 
@@ -22,7 +24,7 @@ export const APP_VERSION = __APP_VERSION__;
 const initialState = () => ({
   step: 'load', busy: false, error: null, workbook: null, sheets: [],
   configs: {}, current: null, showNames: false, previewRows: {},
-  profileError: null, profileNotes: [], saveMessage: null,
+  profileError: null, profileNotes: [], saveMessage: null, model: null,
 });
 let state = initialState();
 
@@ -105,21 +107,14 @@ function saveProfile() {
   setState({ saveMessage: `Saved "${PROFILE_FILE_NAME}" to your downloads. It contains sheet names, row numbers and column letters only: no pupil data.` });
 }
 
-function renderReady() {
+/** Combine the confirmed sheets into the linked, in-memory model (Stage 3). */
+function goToReady() {
   const data = dataByName();
-  const chosen = includedSheets(state.sheets);
-  const total = chosen.reduce((n, s) => {
+  const sheets = includedSheets(state.sheets).map((s) => {
     const c = state.configs[s.name];
-    return n + validateSheet(data[s.name], c.headerIndex, c.mapping).rowsRead;
-  }, 0);
-  return h('section', { class: 'card', 'aria-labelledby': 'ready-heading', 'data-testid': 'ready' },
-    h('div', { class: 'card-head' },
-      h('h2', { id: 'ready-heading' }, 'Ready'),
-      h('button', { type: 'button', class: 'link', onclick: () => setState({ step: 'headers' }) }, 'Back to header rows'),
-    ),
-    h('p', { 'data-testid': 'ready-summary' }, `${total} concern rows from ${chosen.length} sheet${chosen.length === 1 ? '' : 's'}.`),
-    h('p', { class: 'muted' }, 'Coming in Stages 3 and 4: linking pupils across departments and the dashboard.'),
-  );
+    return { name: s.name, data: data[s.name] ?? [], headerIndex: c.headerIndex, mapping: c.mapping };
+  });
+  setState({ step: 'ready', model: buildModel(sheets, { today: new Date() }) });
 }
 
 function render() {
@@ -156,9 +151,15 @@ function render() {
       onMoreRows: (name, n) => setState({ previewRows: { ...state.previewRows, [name]: n } }),
       onBack: () => setState({ step: 'sheets', profileError: null }),
       onSaveProfile: saveProfile,
-      onContinue: () => setState({ step: 'ready' }),
+      onContinue: goToReady,
     });
-  } else body = renderReady();
+  } else {
+    body = renderReadyScreen({
+      model: state.model,
+      summary: modelSummary(state.model),
+      onBack: () => setState({ step: 'headers', model: null }),
+    });
+  }
 
   // The screen is rebuilt on every change; keep keyboard focus where it was.
   const focusedId = document.activeElement?.id;

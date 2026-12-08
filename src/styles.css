@@ -131,3 +131,7 @@ table.mapping tr.unmapped th { color: #7a4d00; }
 .report-error::before { content: "✕"; color: #b3261e; }
 .confirmed-note { color: #2e7d32; font-weight: 600; }
 .step-footer { border-top: 1px solid #e2e6ec; padding-top: 1rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+.tile { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.75rem 1rem; border: 1px solid #e2e6ec; border-radius: 6px; background: #fafbfc; }
+.tile-value { font-size: 1.6rem; font-weight: 600; color: var(--accent); }
+.tile-label { font-size: 0.85rem; color: var(--muted); }

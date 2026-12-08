@@ -5,7 +5,7 @@ It lets PTs, DHTs and Guidance staff open the workbook, choose which
 department sheets to include, confirm each sheet's header row, and explore
 concerns linked by pupil across departments.
 
-**Status:** Stage 2 (confirm header rows and check the data) is complete. See [PLAN.md](PLAN.md) for the full plan.
+**Status:** Stage 3 (linking pupils across departments, data-quality checks) is complete. See [PLAN.md](PLAN.md) for the full plan.
 
 ## Data protection
 
@@ -33,6 +33,10 @@ concerns linked by pupil across departments.
 6. Optionally **Save settings profile**. Next time, use **Load settings profile…** on the sheet screen
    to choose the same sheets and header rows in one step. The profile file holds sheet names,
    row numbers and column letters only: no pupil data.
+7. Continue to the **Ready** screen. It shows how many pupils were found, how many have concerns in
+   more than one department, how many concerns await PT action, and any data-quality problems
+   (the same candidate number with different names, duplicate rows, dates outside the session).
+   Problems are listed by sheet and row number so you can fix them in the workbook.
 
 ## Development
 

@@ -83,6 +83,16 @@ test('confirms the fixture, saves a profile and reaches the ready screen', async
 
   await page.getByTestId('continue-dashboard').click();
   await expect(page.getByTestId('ready-summary')).toHaveText('300 concern rows from 3 sheets.');
+  // Stage 3: pupils linked across the three department sheets.
+  await expect(page.getByTestId('tile-pupils')).toContainText('72');
+  await expect(page.getByTestId('tile-multi')).toContainText('58');
+  await expect(page.getByTestId('tile-three')).toContainText('27');
+  await expect(page.getByTestId('tile-awaiting')).toContainText('44');
+  await expect(page.getByTestId('ready-range')).toContainText('session 2026–27');
+  await expect(page.getByTestId('flag-names')).toHaveCount(0);
+  await expect(page.getByTestId('flag-duplicates')).toHaveCount(0);
+  // The ready screen shows counts and row numbers only: no names or candidate numbers.
+  await expect(page.getByTestId('ready')).not.toContainText(/\d{9}/);
   await check();
 });
 
@@ -132,6 +142,20 @@ test('handles different header rows, a wrong choice, column mapping and a hand-p
   await expect(page.getByTestId('sheet-panel')).toHaveAttribute('data-sheet', 'Class List');
   await page.getByTestId('confirm-sheet').click();
   await expect(page.getByTestId('continue-dashboard')).toBeEnabled();
+
+  // Stage 3: the linked data and its data-quality flags (row numbers only).
+  await page.getByTestId('continue-dashboard').click();
+  const key = dataset.answerKey;
+  await expect(page.getByTestId('ready-summary')).toHaveText(`${key.concernCount + 20} concern rows from 5 sheets.`);
+  await expect(page.getByTestId('tile-pupils')).toContainText(String(key.pupilCount));
+  await expect(page.getByTestId('flag-duplicates')).toContainText(`1 row is an exact copy of another row (${first} row`);
+  await expect(page.getByTestId('flag-names')).toContainText('1 candidate number has more than one name');
+  // The hand-picked Class List has no dates.
+  await expect(page.getByTestId('flag-dates')).toContainText('20 rows have a missing or unreadable date');
+  await expect(page.getByTestId('flag-dates')).toContainText('Class List rows 2, 3, 4, 5, 6, 7 and 14 more');
+  await expect(page.getByTestId('ready')).not.toContainText(/\d{9}/);
+  await page.getByRole('button', { name: 'Back to header rows' }).click();
+  await expect(page.getByTestId('header-step')).toBeVisible();
   await check();
 });
 
