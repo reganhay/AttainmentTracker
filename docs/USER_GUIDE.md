@@ -19,7 +19,7 @@ and everything is cleared when you close the window.
 
      `{{SHA256}}`
 
-     If it doesn't match, don't use the file. Tell _[contact]_.
+     If it doesn't match, don't use the file. Tell Regan Hay (PT Equity).
 
 ## Opening the workbook
 
@@ -95,6 +95,6 @@ Choose **Close this file**, or close the browser window. Either clears everythin
 | Old-style `.xls` or CSV | Open it in Excel and **Save As** an Excel Workbook (`.xlsx`). |
 | A sheet's header row isn't found | Click the row with the column headings in the preview, and set any missing columns in the drop-downs. |
 | No footer or page numbers on printouts | Update Edge or Chrome (version 131 or later). |
-| "Something went wrong" | Reload the page and open the workbook again. Nothing has been saved or sent. If it keeps happening, tell _[contact]_ what you were doing (don't send the workbook or screenshots of pupil data). |
+| "Something went wrong" | Reload the page and open the workbook again. Nothing has been saved or sent. If it keeps happening, tell Regan Hay (PT Equity) what you were doing (don't send the workbook or screenshots of pupil data). |
 
-**Help and feedback:** _[contact]_
+**Help and feedback:** Regan Hay (PT Equity)

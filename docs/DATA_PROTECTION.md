@@ -170,6 +170,6 @@ mostly with existing policies.
 
 ## 10. Contacts
 
-- **Tool owner:** _[name, role]_
+- **Tool owner:** Regan Hay, PT Equity, Preston Lodge High School
 - **DPO:** _[name]_
-- **Report a problem or a data-protection concern about the tool:** _[contact]_
+- **Report a problem or a data-protection concern about the tool:** Regan Hay (PT Equity)

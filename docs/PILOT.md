@@ -22,7 +22,7 @@ school-wide. Fill in the bracketed parts.
 - Pilot users use the dashboard alongside their usual way of working, with their own department's sheet and,
   for Guidance, the whole workbook.
 - Keep using the workbook as the record: the dashboard only reads it.
-- Report problems straight away to _[contact]_. Describe what happened in words; **never send the workbook,
+- Report problems straight away to Regan Hay (PT Equity). Describe what happened in words; **never send the workbook,
   screenshots or printouts with pupil data**. Fake-data screenshots are fine.
 
 ### Things to try
