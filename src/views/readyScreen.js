@@ -50,9 +50,9 @@ export function qualityItems(model) {
 }
 
 /**
- * @param {{ model: ReturnType<import('../model/index.js').buildModel>, summary: ReturnType<import('../model/index.js').modelSummary>, onBack: () => void }} o
+ * @param {{ model: ReturnType<import('../model/index.js').buildModel>, summary: ReturnType<import('../model/index.js').modelSummary>, onBack: () => void, onOpen: () => void }} o
  */
-export function renderReadyScreen({ model, summary, onBack }) {
+export function renderReadyScreen({ model, summary, onBack, onOpen }) {
   const s = summary;
   const dates = model.concerns.filter((c) => c.date).map((c) => c.date.getTime());
   const range = dates.length ? `${formatDate(new Date(Math.min(...dates)))} to ${formatDate(new Date(Math.max(...dates)))}` : null;
@@ -78,6 +78,7 @@ export function renderReadyScreen({ model, summary, onBack }) {
       h('ul', { 'data-testid': 'quality' },
         qualityItems(model).map((it) => h('li', { class: `report-${it.level}`, 'data-testid': it.testid }, it.text))),
     ),
-    h('p', { class: 'muted' }, 'Coming in Stage 4: the dashboard (overview, pupils, pupil profiles and the follow-up list).'),
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'primary', 'data-testid': 'open-dashboard', onclick: onOpen }, 'Open dashboard')),
   );
 }

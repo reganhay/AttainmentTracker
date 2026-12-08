@@ -5,7 +5,7 @@ It lets PTs, DHTs and Guidance staff open the workbook, choose which
 department sheets to include, confirm each sheet's header row, and explore
 concerns linked by pupil across departments.
 
-**Status:** Stage 3 (linking pupils across departments, data-quality checks) is complete. See [PLAN.md](PLAN.md) for the full plan.
+**Status:** Stage 4 (the dashboard: overview, pupils, pupil profiles, follow-up list, department breakdowns) is complete. See [PLAN.md](PLAN.md) for the full plan.
 
 ## Data protection
 
@@ -37,6 +37,17 @@ concerns linked by pupil across departments.
    more than one department, how many concerns await PT action, and any data-quality problems
    (the same candidate number with different names, duplicate rows, dates outside the session).
    Problems are listed by sheet and row number so you can fix them in the workbook.
+8. **Open dashboard.** Use the filters at the top (dates, department, subject, level, teacher,
+   concern type, previous concern); every view follows them. The tabs are:
+   - **Overview**: headline numbers and charts. Select a department's bar to filter to it.
+   - **Pupils**: search by name or candidate number; show only pupils in several departments
+     or with repeat concerns. Select a pupil to open their **profile**: every concern across
+     all departments as a timeline, with both notes columns.
+   - **Follow-up**: concerns still waiting for a PT action, oldest first.
+   - **Departments & subjects**: breakdowns by subject, level, teacher and action, and a table
+     of every concern row that you can search and sort.
+9. Before sharing your screen or projecting, tick **Mask names** (initials only) and
+   **Hide notes**.
 
 ## Development
 

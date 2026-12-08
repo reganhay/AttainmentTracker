@@ -1,0 +1,294 @@
+/**
+ * The dashboard (PLAN.md, Stage 4): global filters, privacy toggles and the
+ * Overview, Pupils, Follow-up and Departments & subjects tabs, plus the
+ * pupil profile that links one pupil's concerns across departments.
+ */
+import { h } from './dom.js';
+import { formatDate } from '../ingest/values.js';
+import { AWAITING_PT } from '../model/concerns.js';
+import {
+  applyFilters, DATE_PRESETS, describeFilters, emptyFilters, FILTER_KEYS, FILTER_LABELS, filterOptions,
+  hasFilters, matchingPreset, presetRange,
+} from '../dashboard/filters.js';
+import {
+  byFieldAndType, concernsPerWeek, countBy, followUpRows, headline, PT_ACTION_ORDER, pupilRows, pupilTimeline,
+  TEACHER_ACTION_ORDER,
+} from '../dashboard/aggregate.js';
+import { displayName, HIDDEN_NOTE, sortName } from '../dashboard/privacy.js';
+import { attachTooltip, barChart, weekChart } from './charts.js';
+import { concernTable, noteCell, PAGE, pupilButton } from './concernTable.js';
+
+export const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'pupils', label: 'Pupils' },
+  { id: 'followup', label: 'Follow-up' },
+  { id: 'departments', label: 'Departments & subjects' },
+];
+
+/** Dashboard view state (kept in memory with everything else). */
+export const initialDashState = () => ({
+  tab: 'overview', filters: emptyFilters(), mask: false, hideNotes: false,
+  pupilSearch: '', pupilFilter: 'all', pupilLimit: 100,
+  tableSearch: '', tableSort: { key: 'date', dir: 'desc' }, tableLimit: PAGE,
+  followLimit: PAGE, profile: null,
+});
+
+const fmt = (n) => n.toLocaleString('en-GB');
+const plural = (n, one, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
+
+function tile(value, label, testid) {
+  return h('div', { class: 'tile', 'data-testid': testid },
+    h('span', { class: 'tile-value' }, fmt(value)), h('span', { class: 'tile-label' }, label));
+}
+
+// ---- Filter bar --------------------------------------------------------------
+
+function filterBar({ model, dash, today, set }) {
+  const f = dash.filters;
+  const options = filterOptions(model.concerns, f);
+  const setFilters = (patch) => set({ filters: { ...f, ...patch }, tableLimit: PAGE, pupilLimit: 100, followLimit: PAGE });
+  const session = model.quality.session;
+  const preset = matchingPreset(f, today, session);
+
+  const select = (key) => h('label', { class: 'filter' },
+    h('span', {}, FILTER_LABELS[key]),
+    h('select', { id: `filter-${key}`, 'data-testid': `filter-${key}`, onchange: (e) => setFilters({ [key]: e.target.value }) },
+      h('option', { value: '', selected: !f[key] }, 'All'),
+      options[key].map((o) => h('option', { value: o.value, selected: f[key] === o.value }, `${o.value} (${fmt(o.count)})`))));
+
+  return h('section', { class: 'filters', 'aria-label': 'Filters', 'data-testid': 'filters' },
+    h('label', { class: 'filter' },
+      h('span', {}, 'Dates'),
+      h('select', { id: 'filter-preset', 'data-testid': 'filter-preset', onchange: (e) => setFilters(presetRange(e.target.value, today, session)) },
+        DATE_PRESETS.map((p) => h('option', { value: p.id, selected: preset === p.id }, p.label)),
+        preset === 'custom' ? h('option', { value: 'custom', selected: true, disabled: true }, 'Custom range') : null)),
+    h('label', { class: 'filter' }, h('span', {}, 'From'),
+      h('input', { type: 'date', id: 'filter-from', 'data-testid': 'filter-from', value: f.from, onchange: (e) => setFilters({ from: e.target.value }) })),
+    h('label', { class: 'filter' }, h('span', {}, 'To'),
+      h('input', { type: 'date', id: 'filter-to', 'data-testid': 'filter-to', value: f.to, onchange: (e) => setFilters({ to: e.target.value }) })),
+    FILTER_KEYS.map(select),
+    h('button', { type: 'button', class: 'link clear-filters', 'data-testid': 'clear-filters', disabled: !hasFilters(f), onclick: () => setFilters(emptyFilters()) }, 'Clear filters'),
+  );
+}
+
+function privacyBar({ dash, set }) {
+  const toggle = (key, label, hint) => h('label', { class: 'toggle', title: hint },
+    h('input', { type: 'checkbox', id: `toggle-${key}`, 'data-testid': `toggle-${key}`, checked: dash[key], onchange: (e) => set({ [key]: e.target.checked }) }),
+    label);
+  return h('div', { class: 'privacy-toggles', role: 'group', 'aria-label': 'Screen-sharing options' },
+    toggle('mask', 'Mask names', 'Show initials instead of names (for screen sharing or projecting)'),
+    toggle('hideNotes', 'Hide notes', 'Hide teacher and PT notes (for screen sharing or projecting)'));
+}
+
+// ---- Tabs ----------------------------------------------------------------------
+
+function overview({ rows, set, dash }) {
+  const head = headline(rows);
+  const setDept = (department) => set({ filters: { ...dash.filters, department }, tableLimit: PAGE });
+  return [
+    h('div', { class: 'tiles', 'data-testid': 'overview-tiles' },
+      tile(head.concerns, 'concerns', 'ov-concerns'),
+      tile(head.pupils, 'pupils', 'ov-pupils'),
+      tile(head.multiDepartmentPupils, 'pupils with concerns in more than one department', 'ov-multi'),
+      tile(head.awaitingPt, 'concerns awaiting PT action', 'ov-awaiting')),
+    weekChart({ title: 'Concerns per week', testid: 'chart-weeks', weeks: concernsPerWeek(rows) }),
+    h('div', { class: 'chart-grid' },
+      barChart({
+        title: 'Concerns by department and type', testid: 'chart-departments', stacked: true,
+        rows: byFieldAndType(rows, (c) => c.department, { order: [...new Set(rows.map((c) => c.department))] }),
+        onSelect: dash.filters.department ? null : setDept, selectHint: 'Select a department to filter the whole dashboard to it.',
+      }),
+      barChart({ title: 'Concerns by type', testid: 'chart-types', rows: byFieldAndType(rows, (c) => c.concern).map((r) => ({ key: r.key, total: r.total })) }),
+    ),
+  ];
+}
+
+function departments({ rows, dash, set, onPupil }) {
+  return [
+    h('div', { class: 'chart-grid' },
+      barChart({ title: 'Concerns by subject and type', testid: 'chart-subjects', stacked: true, rows: byFieldAndType(rows, (c) => c.subject) }),
+      barChart({ title: 'Concerns by level and type', testid: 'chart-levels', stacked: true, rows: byFieldAndType(rows, (c) => c.level, { order: 'level' }) }),
+      barChart({ title: 'Concerns by teacher', testid: 'chart-teachers', rows: countBy(rows, (c) => c.teacher).map((r) => ({ key: r.key, total: r.count })) }),
+      barChart({ title: 'Teacher action', testid: 'chart-teacher-action', rows: countBy(rows, (c) => c.teacherAction, { order: TEACHER_ACTION_ORDER }).map((r) => ({ key: r.key, total: r.count })) }),
+      barChart({ title: 'PT action', testid: 'chart-pt-action', rows: countBy(rows, (c) => c.ptActionLabel, { order: PT_ACTION_ORDER }).map((r) => ({ key: r.key, total: r.count })) }),
+    ),
+    h('h3', { class: 'section-head' }, 'All concern rows'),
+    concernTable({
+      rows, search: dash.tableSearch, sort: dash.tableSort, limit: dash.tableLimit, mask: dash.mask, hideNotes: dash.hideNotes,
+      onSearch: (tableSearch) => set({ tableSearch, tableLimit: PAGE }),
+      onSort: (tableSort) => set({ tableSort }),
+      onMore: (tableLimit) => set({ tableLimit }),
+      onPupil, testid: 'all-rows', idPrefix: 'rows',
+    }),
+  ];
+}
+
+const PUPIL_FILTERS = [
+  { id: 'all', label: 'All pupils' },
+  { id: 'multi', label: 'More than one department' },
+  { id: 'three', label: 'Three or more departments' },
+  { id: 'repeat', label: 'Repeat concerns' },
+];
+
+function pupils({ rows, dash, set, onPupil }) {
+  const all = pupilRows(rows);
+  const q = dash.pupilSearch.trim().toLowerCase();
+  const list = all.filter((p) => {
+    if (dash.pupilFilter === 'multi' && p.departments.length < 2) return false;
+    if (dash.pupilFilter === 'three' && !p.threePlus) return false;
+    if (dash.pupilFilter === 'repeat' && !p.repeat) return false;
+    if (!q) return true;
+    if (p.candidateNumber.includes(q)) return true;
+    return !dash.mask && p.names.some((n) => `${n.knownAs ?? ''} ${n.surname ?? ''}`.toLowerCase().includes(q));
+  });
+  const shown = list.slice(0, dash.pupilLimit);
+  return [
+    h('div', { class: 'toolbar' },
+      h('label', { for: 'pupil-search' }, 'Search '),
+      h('input', { type: 'search', id: 'pupil-search', 'data-testid': 'pupil-search', value: dash.pupilSearch,
+        placeholder: dash.mask ? 'Candidate number' : 'Name or candidate number',
+        oninput: (e) => set({ pupilSearch: e.target.value, pupilLimit: 100 }) }),
+      h('label', { for: 'pupil-filter' }, 'Show '),
+      h('select', { id: 'pupil-filter', 'data-testid': 'pupil-filter', onchange: (e) => set({ pupilFilter: e.target.value, pupilLimit: 100 }) },
+        PUPIL_FILTERS.map((o) => h('option', { value: o.id, selected: dash.pupilFilter === o.id }, o.label))),
+      h('span', { class: 'muted', role: 'status', 'data-testid': 'pupil-count' },
+        list.length === all.length ? plural(all.length, 'pupil') : `${fmt(list.length)} of ${plural(all.length, 'pupil')}`),
+    ),
+    list.length ? h('div', { class: 'table-wrap' },
+      h('table', { class: 'data pupils', 'data-testid': 'pupil-table' },
+        h('caption', { class: 'visually-hidden' }, 'Pupils with concerns, most concerns first'),
+        h('thead', {}, h('tr', {}, ['Pupil', 'Candidate number', 'Concerns', 'Departments', 'Subjects', 'Awaiting PT', 'Latest concern']
+          .map((x, i) => h('th', { scope: 'col', class: [2, 5].includes(i) ? 'num' : null }, x)))),
+        h('tbody', {}, shown.map((p) => h('tr', { 'data-testid': 'pupil-row', class: p.threePlus ? 'highlight' : null },
+          h('td', {},
+            h('button', { type: 'button', class: 'link pupil-link', 'data-testid': 'pupil-link', onclick: () => onPupil(p.candidateNumber) }, sortName(p, dash.mask)),
+            p.threePlus ? h('span', { class: 'badge badge-flag' }, '3+ departments') : null,
+            p.repeat ? h('span', { class: 'badge badge-repeat' }, 'Repeat') : null),
+          h('td', { class: 'mono' }, p.candidateNumber),
+          h('td', { class: 'num' }, fmt(p.concernCount)),
+          h('td', {}, `${p.departments.length}: ${p.departments.join(', ')}`),
+          h('td', {}, p.subjects.join(', ')),
+          h('td', { class: 'num' }, p.awaitingPt ? fmt(p.awaitingPt) : ''),
+          h('td', {}, p.lastDate ? formatDate(p.lastDate) : '')))))) : h('p', { class: 'muted' }, 'No pupils match.'),
+    list.length > shown.length
+      ? h('p', {}, h('button', { type: 'button', 'data-testid': 'pupil-more', onclick: () => set({ pupilLimit: dash.pupilLimit + 100 }) },
+        `Show more (${fmt(list.length - shown.length)} not shown)`))
+      : null,
+  ];
+}
+
+function followUp({ rows, dash, set, today, onPupil }) {
+  const list = followUpRows(rows, today);
+  const shown = list.slice(0, dash.followLimit);
+  return [
+    h('p', { 'data-testid': 'followup-summary' },
+      list.length ? `${plural(list.length, 'concern')} ${list.length === 1 ? 'has' : 'have'} no PT action yet, oldest first.` : 'Every concern has a PT action.'),
+    list.length ? barChart({ title: 'Awaiting PT action by department', testid: 'chart-awaiting', rows: countBy(list, (c) => c.department).map((r) => ({ key: r.key, total: r.count })) }) : null,
+    list.length ? h('div', { class: 'table-wrap' },
+      h('table', { class: 'data', 'data-testid': 'followup-table' },
+        h('caption', { class: 'visually-hidden' }, 'Concerns awaiting PT action, oldest first'),
+        h('thead', {}, h('tr', {}, ['Date', 'Days waiting', 'Department', 'Subject', 'Teacher', 'Pupil', 'Concern', 'Teacher action', 'Teacher notes']
+          .map((x, i) => h('th', { scope: 'col', class: i === 1 ? 'num' : null }, x)))),
+        h('tbody', {}, shown.map((c) => h('tr', { 'data-testid': 'followup-row' },
+          h('td', {}, c.date ? formatDate(c.date) : 'No date'),
+          h('td', { class: 'num' }, c.daysWaiting == null ? '' : fmt(c.daysWaiting)),
+          h('td', {}, c.department), h('td', {}, c.subject ?? ''), h('td', {}, c.teacher ?? ''),
+          h('td', {}, pupilButton(c, dash.mask, onPupil)),
+          h('td', {}, c.concern ?? ''), h('td', {}, c.teacherAction ?? ''),
+          noteCell(c.teacherNotes, dash.hideNotes)))))) : null,
+    list.length > shown.length
+      ? h('p', {}, h('button', { type: 'button', 'data-testid': 'followup-more', onclick: () => set({ followLimit: dash.followLimit + PAGE }) },
+        `Show ${Math.min(PAGE, list.length - shown.length)} more (${fmt(list.length - shown.length)} not shown)`))
+      : null,
+  ];
+}
+
+// ---- Pupil profile ---------------------------------------------------------------
+
+function profile({ model, dash, set, filtered }) {
+  const p = model.pupils.get(dash.profile);
+  const back = h('button', { type: 'button', class: 'link', 'data-testid': 'profile-back', onclick: () => set({ profile: null }) }, '← Back');
+  if (!p) return h('section', { class: 'card' }, back, h('p', {}, 'This pupil is not in the loaded data.'));
+  const timeline = pupilTimeline(model.concerns, p.candidateNumber);
+  const inFilter = new Set(filtered.map((c) => c.id));
+  const hiddenByFilters = timeline.filter((c) => !inFilter.has(c.id)).length;
+  const note = (label, text) => (text ? h('div', { class: 'tl-note' }, h('span', { class: 'tl-note-label' }, label),
+    dash.hideNotes ? h('span', { class: 'muted' }, HIDDEN_NOTE) : h('span', { class: 'note-text' }, text)) : null);
+
+  return h('section', { class: 'card profile', 'data-testid': 'profile', 'aria-labelledby': 'profile-heading' },
+    h('div', { class: 'card-head' },
+      h('h2', { id: 'profile-heading', 'data-testid': 'profile-name' }, displayName(p, dash.mask)),
+      back),
+    h('p', { class: 'muted' }, `Candidate number ${p.candidateNumber}`),
+    !dash.mask && p.names.length > 1
+      ? h('p', { class: 'warning', 'data-testid': 'profile-names' }, `This candidate number has more than one name in the workbook: ${p.names.map((n) => [n.knownAs, n.surname].filter(Boolean).join(' ')).join('; ')}.`)
+      : null,
+    h('div', { class: 'tiles' },
+      tile(p.concernCount, 'concerns', 'pf-concerns'),
+      tile(p.departments.length, p.departments.length === 1 ? 'department' : 'departments', 'pf-departments'),
+      tile(p.awaitingPt, 'awaiting PT action', 'pf-awaiting')),
+    h('dl', { class: 'facts' },
+      h('dt', {}, 'Departments'), h('dd', { 'data-testid': 'pf-dept-list' }, p.departments.map((d) => `${d} (${p.concernsByDepartment[d]})`).join(', ')),
+      h('dt', {}, 'Subjects'), h('dd', {}, p.subjects.join(', ')),
+      h('dt', {}, 'Concern types'), h('dd', {}, Object.entries(p.concernTypes).map(([k, n]) => `${k} (${n})`).join(', ')),
+      p.firstDate ? [h('dt', {}, 'Dates'), h('dd', {}, `${formatDate(p.firstDate)} to ${formatDate(p.lastDate)}`)] : null),
+    hiddenByFilters ? h('p', { class: 'muted small' }, `Shows every concern for this pupil. ${plural(hiddenByFilters, 'of them is', 'of them are')} outside the current filters.`) : null,
+    h('h3', {}, 'Timeline'),
+    h('ol', { class: 'timeline', 'data-testid': 'timeline' }, timeline.map((c) => h('li', { class: `tl-item${inFilter.has(c.id) ? '' : ' outside'}`, 'data-testid': 'timeline-item' },
+      h('div', { class: 'tl-date' }, c.date ? formatDate(c.date) : 'No date'),
+      h('div', { class: 'tl-body' },
+        h('div', { class: 'tl-head' },
+          h('strong', {}, c.concern ?? 'Concern not given'), ' · ',
+          [c.department, c.subject, c.level].filter(Boolean).join(' · '),
+          c.teacher ? ` · ${c.teacher}` : '',
+          c.previousConcern === 'Yes' ? h('span', { class: 'badge badge-repeat' }, 'Previous concern') : null),
+        h('div', {}, h('span', { class: 'tl-note-label' }, 'Teacher action'), c.teacherAction ?? 'Not given'),
+        note('Teacher notes', c.teacherNotes),
+        h('div', {}, h('span', { class: 'tl-note-label' }, 'PT action'),
+          c.awaitingPt ? h('span', { class: 'badge badge-awaiting' }, AWAITING_PT) : c.ptAction),
+        note('PT notes', c.ptNotes),
+        h('div', { class: 'muted small' }, `${c.department} row ${c.excelRow}`))))));
+}
+
+// ---- Shell -------------------------------------------------------------------------
+
+/**
+ * @param {{ model, dash, today: Date, fileName: string, onChange: (patch) => void, onBack: () => void, onReset: () => void }} o
+ */
+export function renderDashboard({ model, dash, today, fileName, onChange, onBack, onReset }) {
+  const set = onChange;
+  const filtered = applyFilters(model.concerns, dash.filters);
+  const onPupil = (profile) => set({ profile });
+  const ctx = { model, dash, set, today, rows: filtered, onPupil, filtered };
+
+  const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Dashboard views' },
+    TABS.map((t) => h('button', {
+      type: 'button', role: 'tab', id: `tab-${t.id}`, 'aria-selected': String(!dash.profile && dash.tab === t.id),
+      'aria-controls': 'dash-panel', class: `tab${!dash.profile && dash.tab === t.id ? ' current' : ''}`, 'data-testid': `tab-${t.id}`,
+      onclick: () => set({ tab: t.id, profile: null }),
+    }, t.label)));
+
+  let content;
+  if (dash.profile) content = profile(ctx);
+  else if (dash.tab === 'pupils') content = pupils(ctx);
+  else if (dash.tab === 'followup') content = followUp(ctx);
+  else if (dash.tab === 'departments') content = departments(ctx);
+  else content = overview(ctx);
+
+  const desc = describeFilters(dash.filters);
+  return attachTooltip(h('div', { class: 'dashboard', 'data-testid': 'dashboard' },
+    h('div', { class: 'dash-head' },
+      h('div', {},
+        h('h2', {}, 'Dashboard'),
+        h('p', { class: 'muted small' }, `${fileName} · ${plural(model.departments.length, 'sheet')}`)),
+      privacyBar({ dash, set }),
+      h('div', { class: 'dash-links' },
+        h('button', { type: 'button', class: 'link', onclick: onBack }, 'Back to data check'),
+        h('button', { type: 'button', class: 'link', 'data-testid': 'close-file', onclick: onReset }, 'Close this file'))),
+    filterBar(ctx),
+    h('p', { class: 'filter-status', role: 'status', 'data-testid': 'filter-status' },
+      desc ? `Showing ${fmt(filtered.length)} of ${plural(model.concerns.length, 'concern')}. ${desc}.` : `Showing all ${plural(model.concerns.length, 'concern')}.`),
+    tabs,
+    h('div', { id: 'dash-panel', role: 'tabpanel', 'aria-labelledby': dash.profile ? null : `tab-${dash.tab}`, 'aria-label': dash.profile ? 'Pupil profile' : null, class: 'dash-panel' }, content),
+  ));
+}

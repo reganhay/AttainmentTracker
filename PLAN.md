@@ -177,7 +177,7 @@ Each stage ends with something working that can be demonstrated and tested using
 - The generator's answer key now includes `multiDepartmentPupils`, `awaitingPt` and `session`.
 - 19 new unit tests. Three generated workbooks (1, 3 and 5 departments, different header rows) are checked pupil by pupil against the generator: concern counts, departments, subjects and first/last dates. The supplied fixture gives 300 concerns, 72 pupils, 58 in more than one department and 44 awaiting PT, as in Section 3. Browser tests check the Ready screen and its flags.
 
-### Stage 4: Dashboard v1 (core views)
+### Stage 4: Dashboard v1 (core views) ✅ complete (2026-12-08)
 Global filters at the top: Department, Subject, Level, Teacher, Concern type, Date range, Previous Concern.
 
 1. **Overview**: headline tiles (concerns, pupils, pupils in more than one department, awaiting PT action), concerns per week over time, concerns by department and type.
@@ -196,6 +196,20 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 4. Departments / Subjects breakdowns and the whole-sheet table.
 
 **Done when:** all views work on synthetic data. Playwright end-to-end tests cover the full journey: load, exclude sheets, confirm headers, filter, open a pupil profile.
+
+**Delivered:**
+- `src/dashboard/filters.js`: the global filters (date range with presets: all, last 7/30/90 days, this session, or custom from/to; then Department, Subject, Level, Teacher, Concern type, Previous concern). Each drop-down lists only values left by the *other* filters, with counts, so choosing a department narrows Subject and Teacher. Undated rows drop out only when a date range is set.
+- `src/dashboard/aggregate.js`: headline counts, concerns per week (Monday weeks, empty weeks shown as 0), counts by field split by concern type, the pupil list (with **3+ departments** and **repeat** flags: two or more concerns in one subject, or Previous Concern = Yes), the follow-up list with days waiting, a pupil's timeline, search and sorting.
+- `src/views/dashboard.js`: filter bar, **Mask names** (initials only) and **Hide notes** toggles, and four tabs:
+  1. **Overview**: tiles (concerns, pupils, pupils in more than one department, awaiting PT), concerns per week, concerns by department and type (select a department bar to filter to it), concerns by type.
+  2. **Pupils**: searchable list, most concerns first, filterable to more than one department, three or more departments, or repeat concerns.
+  3. **Follow-up**: concerns with no PT action, oldest first, with days waiting and a by-department chart.
+  4. **Departments & subjects**: subject × type, level × type, teacher, teacher action and PT action charts, and the **whole-sheet table** with both notes columns (sortable, searchable, 50 rows at a time, long notes expand on click).
+  - **Pupil profile**: every concern for the pupil across all departments as a timeline, with teacher and PT actions and both notes in full. Concerns outside the current filters are still shown, dimmed, with a note.
+- `src/views/charts.js`: charts are plain HTML and CSS, with **no chart library**. Concern types have fixed colours (palette checked for colour-blind separation; "Other" is grey). Every chart prints its values, has a legend when it shows more than one series, shows a tooltip on hover and keyboard focus, and has a **Show as a table** view.
+- Privacy: when names are masked, search no longer matches names; when notes are hidden, search no longer matches notes (so a search can't reveal them). Nothing new is stored, and the browser tests still check for no network requests and no storage.
+- Build order: all four views were built together. The order in the plan above can still guide what is refined first after the demo.
+- 16 new unit tests (filters, presets, aggregates, pupil flags, follow-up, timeline, search, sorting, masking, chart axis, and department totals checked against the generator). 3 new browser tests: the full journey (load, exclude a sheet, confirm headers, filter by a bar, a drop-down and a date range, search for a pupil, open the profile, mask names and hide notes), the follow-up list and whole-sheet table (paging, expanding a note, sorting, search keeping focus, close file), and a one-department file.
 
 ### Stage 5: Accessibility, usability and performance
 - Keyboard navigation, screen-reader labels, colour-blind-safe palette, print-friendly pupil profile.
@@ -249,7 +263,7 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 | 2026-12-08 | Q8: Priorities undecided. Using the proposed build order in Stage 4. |
 | 2026-12-08 | Q9: The supplied fake workbook may be committed as a test fixture (`tests/fixtures/attainment_log_FAKE.xlsx`). |
 | 2026-12-08 | Spreadsheet reader: **read-excel-file** (maintained, no audit findings), not SheetJS. The npm copy of SheetJS is outdated, with known vulnerabilities, and its current version is only on SheetJS's own server, which this environment can't reach. **write-excel-file** (pinned 4.1.1, dev only) is used by the generator. |
-| 2026-12-08 | Charts library to be chosen in Stage 4 (it must be bundled, with no CDN). |
+| 2026-12-08 | Stage 4: **no chart library**. Charts are plain HTML/CSS bars and columns: nothing extra to bundle or audit, and they print and scale cleanly. Concern-type colours are fixed slots checked with a colour-blind palette validator; values are printed on every bar and every chart has a table view. |
 | 2026-12-08 | Stage 3: duplicate rows and name mismatches are **flagged, not fixed**. Every row is still counted, and the most common spelling of a name is shown. The session runs 1 Aug – 31 Jul and is worked out from the dates. |
 | 2026-12-08 | Stage 2: profiles store column **letters**, not header text, so a profile can never carry a cell value. Dates typed as text are read in UK order (dd/mm/yyyy) only. A number stored with 7–8 digits is treated as a candidate number that lost its leading zero(s), and padded back to 9. |
 | 2026-12-08 | Stage 1: hidden sheets are read from `xl/workbook.xml` with `fflate` (pinned 0.8.4), because read-excel-file does not report them. Department-sheet test: Candidate Number plus at least 9 of the 13 expected columns. |

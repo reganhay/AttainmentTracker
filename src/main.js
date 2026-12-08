@@ -13,6 +13,7 @@ import { renderSheetPicker } from './views/sheetPicker.js';
 import { renderHeaderStep } from './views/headerStep.js';
 import { renderReadyScreen } from './views/readyScreen.js';
 import { buildModel, modelSummary } from './model/index.js';
+import { initialDashState, renderDashboard } from './views/dashboard.js';
 
 export const APP_VERSION = __APP_VERSION__;
 
@@ -25,6 +26,7 @@ const initialState = () => ({
   step: 'load', busy: false, error: null, workbook: null, sheets: [],
   configs: {}, current: null, showNames: false, previewRows: {},
   profileError: null, profileNotes: [], saveMessage: null, model: null,
+  dash: initialDashState(), today: new Date(),
 });
 let state = initialState();
 
@@ -114,7 +116,8 @@ function goToReady() {
     const c = state.configs[s.name];
     return { name: s.name, data: data[s.name] ?? [], headerIndex: c.headerIndex, mapping: c.mapping };
   });
-  setState({ step: 'ready', model: buildModel(sheets, { today: new Date() }) });
+  const today = new Date();
+  setState({ step: 'ready', today, model: buildModel(sheets, { today }), dash: initialDashState() });
 }
 
 function render() {
@@ -153,26 +156,44 @@ function render() {
       onSaveProfile: saveProfile,
       onContinue: goToReady,
     });
+  } else if (state.step === 'dashboard') {
+    body = renderDashboard({
+      model: state.model,
+      dash: state.dash,
+      today: state.today,
+      fileName: state.workbook.fileName,
+      onChange: (patch) => setState({ dash: { ...state.dash, ...patch } }),
+      onBack: () => setState({ step: 'ready' }),
+      onReset: reset,
+    });
   } else {
     body = renderReadyScreen({
       model: state.model,
       summary: modelSummary(state.model),
       onBack: () => setState({ step: 'headers', model: null }),
+      onOpen: () => setState({ step: 'dashboard' }),
     });
   }
 
   // The screen is rebuilt on every change; keep keyboard focus where it was.
-  const focusedId = document.activeElement?.id;
+  const active = document.activeElement;
+  const focusedId = active?.id;
+  const caret = active && typeof active.selectionStart === 'number' && /^(text|search)$/.test(active.type)
+    ? [active.selectionStart, active.selectionEnd] : null;
   root.replaceChildren(
     h('header', { class: 'app-header' },
       h('h1', {}, 'Attainment Tracker Dashboard'),
       h('span', { class: 'version' }, `v${APP_VERSION}`)),
-    h('main', {},
+    h('main', { class: state.step === 'dashboard' ? 'wide' : null },
       h('p', { class: 'privacy-notice', role: 'note', 'data-testid': 'privacy-notice' },
         h('strong', {}, 'Data protection:'), ' ', PRIVACY_NOTICE),
       body),
   );
-  if (focusedId) document.getElementById(focusedId)?.focus();
+  if (focusedId) {
+    const el = document.getElementById(focusedId);
+    el?.focus();
+    if (el && caret) el.setSelectionRange(...caret);
+  }
 }
 
 // Stop the browser opening a file dropped outside the drop zone.
