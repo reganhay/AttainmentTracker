@@ -36,3 +36,4 @@ playwright-report/
 
 # Build output (attached to releases, not committed)
 dist/
+release/

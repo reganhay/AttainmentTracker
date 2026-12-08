@@ -1,6 +1,6 @@
 {
   "name": "attainment-tracker-dashboard",
-  "version": "0.1.0",
+  "version": "1.0.0-pilot.1",
   "private": true,
   "description": "Offline, browser-only dashboard for school attainment-log workbooks. Pupil data never leaves the device.",
   "type": "module",
@@ -11,11 +11,13 @@
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test --trace off",
     "fake": "node tools/make_fake_workbook.mjs",
-    "privacy:check": "node tools/privacy_check.mjs --all"
+    "privacy:check": "node tools/privacy_check.mjs --all",
+    "release": "npm test && npm run test:e2e && node tools/release.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.63.0",
+    "marked": "18.4.1",
     "vite": "^8.4.2",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2",

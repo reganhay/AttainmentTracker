@@ -1,0 +1,47 @@
+name: Release
+
+# Runs when a version tag is pushed, e.g.  git tag v1.0.0-pilot.1 && git push origin v1.0.0-pilot.1
+# Builds and tests the release, then attaches it to a GitHub release.
+# Release files contain no pupil data (the dashboard only reads a workbook when someone opens it).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tag must match package.json version
+        run: |
+          VERSION="v$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$GITHUB_REF_NAME" ]; then echo "Tag $GITHUB_REF_NAME does not match package.json $VERSION"; exit 1; fi
+
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Test and build the release
+        run: npm run release
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAME="attainment-dashboard-${GITHUB_REF_NAME}"
+          PRE=""; case "$GITHUB_REF_NAME" in *-*) PRE="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" $PRE \
+            --title "Attainment Tracker Dashboard ${GITHUB_REF_NAME}" \
+            --notes-file "release/${NAME}/RELEASE-NOTES.txt" \
+            "release/${NAME}.zip" "release/${NAME}.zip.sha256" \
+            "release/${NAME}/AttainmentDashboard.html" "release/${NAME}/SHA256SUMS.txt"

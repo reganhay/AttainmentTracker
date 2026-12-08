@@ -31,3 +31,6 @@ jobs:
 
       - name: Build and browser tests
         run: npm run test:e2e
+
+      - name: Release build (checks the release script still works)
+        run: node tools/release.mjs
