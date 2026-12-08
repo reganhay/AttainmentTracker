@@ -125,6 +125,14 @@ test('full journey: load, exclude a sheet, confirm headers, filter and open a pu
   await expect(page.getByTestId('pf-departments')).toContainText(String(distinct(mine, (c) => c.department)));
   await expect(page.getByTestId('timeline-item')).toHaveCount(mine.length);
   for (const dpt of new Set(mine.map((c) => c.department))) await expect(page.getByTestId('pf-dept-list')).toContainText(dpt);
+  // Every teacher is listed, and grouping by teacher gives one group per teacher with all concerns still shown.
+  const teachers = new Set(mine.map((c) => c.teacher));
+  for (const t of teachers) await expect(page.getByTestId('pf-teachers')).toContainText(t);
+  await page.getByTestId('tl-group').selectOption('teacher');
+  await expect(page.getByTestId('timeline-group')).toHaveCount(teachers.size);
+  await expect(page.getByTestId('timeline-item')).toHaveCount(mine.length);
+  await page.getByTestId('tl-group').selectOption('date');
+  await expect(page.getByTestId('timeline-group')).toHaveCount(0);
   // Notes are shown in full on the profile.
   const noted = mine.find((c) => c.teacherNotes);
   await expect(page.getByTestId('timeline')).toContainText(noted.teacherNotes);

@@ -51,7 +51,7 @@ export const initialDashState = () => ({
   tab: 'overview', filters: emptyFilters(), mask: false, hideNotes: false,
   pupilSearch: '', pupilFilter: 'all', pupilLimit: 100,
   tableSearch: '', tableSort: { key: 'date', dir: 'desc' }, tableLimit: PAGE,
-  followLimit: PAGE, profile: null,
+  followLimit: PAGE, profile: null, timelineGroup: 'date',
 });
 
 const fmt = (n) => n.toLocaleString('en-GB');
@@ -270,8 +270,14 @@ export function profileView({ model, dash, set, filtered, onPrint = null }) {
   const timeline = pupilTimeline(model.concerns, p.candidateNumber);
   const inFilter = new Set(filtered.map((c) => c.id));
   const hiddenByFilters = timeline.filter((c) => !inFilter.has(c.id)).length;
-  const note = (label, text) => (text ? h('div', { class: 'tl-note' }, h('span', { class: 'tl-note-label' }, label),
-    dash.hideNotes ? h('span', { class: 'muted' }, HIDDEN_NOTE) : h('span', { class: 'note-text' }, text)) : null);
+  // One colour per department, the same in the summary chips and on every timeline card.
+  const deptClass = (d) => `dept-c${Math.max(0, p.departments.indexOf(d)) % DEPT_COLOURS}`;
+  const group = TIMELINE_GROUPS.some((g) => g.id === dash.timelineGroup) ? dash.timelineGroup : 'date';
+
+  const chipList = (items, testid, cls = () => null) => h('ul', { class: 'chip-list', 'data-testid': testid },
+    items.map(({ key, count }) => h('li', { class: ['chip', cls(key)].filter(Boolean).join(' ') },
+      h('span', { class: 'chip-text' }, key), count != null ? h('span', { class: 'chip-count', 'aria-label': `, ${count}` }, String(count)) : null)));
+  const counted = (f) => countBy(timeline, f).map((r) => ({ key: r.key, count: r.count }));
 
   const onkeydown = (e) => { if (e.key === 'Escape') set({ profile: null }); };
   return h('section', { class: 'card profile', 'data-testid': 'profile', 'aria-labelledby': 'profile-heading', onkeydown },
@@ -287,26 +293,83 @@ export function profileView({ model, dash, set, filtered, onPrint = null }) {
       tile(p.departments.length, p.departments.length === 1 ? 'department' : 'departments', 'pf-departments'),
       tile(p.awaitingPt, 'awaiting PT action', 'pf-awaiting')),
     h('dl', { class: 'facts' },
-      h('dt', {}, 'Departments'), h('dd', { 'data-testid': 'pf-dept-list' }, p.departments.map((d) => `${d} (${p.concernsByDepartment[d]})`).join(', ')),
-      h('dt', {}, 'Subjects'), h('dd', {}, p.subjects.join(', ')),
-      h('dt', {}, 'Concern themes'), h('dd', { 'data-testid': 'pf-themes' }, countThemes(timeline).map((t) => `${t.key} (${t.total})`).join(', ')),
-      p.firstDate ? [h('dt', {}, 'Dates'), h('dd', {}, `${formatDate(p.firstDate)} to ${formatDate(p.lastDate)}`)] : null),
+      h('div', { class: 'fact' }, h('dt', {}, 'Departments'),
+        h('dd', {}, chipList(p.departments.map((d) => ({ key: d, count: p.concernsByDepartment[d] })), 'pf-dept-list', deptClass))),
+      h('div', { class: 'fact' }, h('dt', {}, 'Subjects'), h('dd', {}, chipList(counted((c) => c.subject), 'pf-subjects'))),
+      h('div', { class: 'fact' }, h('dt', {}, 'Teachers'), h('dd', {}, chipList(counted((c) => c.teacher), 'pf-teachers'))),
+      h('div', { class: 'fact' }, h('dt', {}, 'Concern themes'),
+        h('dd', {}, chipList(countThemes(timeline).map((t) => ({ key: t.key, count: t.total })), 'pf-themes'))),
+      p.firstDate ? h('div', { class: 'fact' }, h('dt', {}, 'Dates'), h('dd', { class: 'fact-text' }, `${formatDate(p.firstDate)} to ${formatDate(p.lastDate)}`)) : null),
     hiddenByFilters ? h('p', { class: 'muted small' }, `Shows every concern for this pupil. ${plural(hiddenByFilters, 'of them is', 'of them are')} outside the current filters.`) : null,
-    h('h3', {}, 'Timeline'),
-    h('ol', { class: 'timeline', 'data-testid': 'timeline' }, timeline.map((c) => h('li', { class: `tl-item${inFilter.has(c.id) ? '' : ' outside'}`, 'data-testid': 'timeline-item' },
-      h('div', { class: 'tl-date' }, c.date ? formatDate(c.date) : 'No date'),
-      h('div', { class: 'tl-body' },
-        h('div', { class: 'tl-head' },
-          h('strong', {}, c.concern ?? 'Concern not given'), ' · ',
-          [c.department, c.subject, c.level].filter(Boolean).join(' · '),
-          c.teacher ? ` · ${c.teacher}` : '',
-          c.previousConcern === 'Yes' ? h('span', { class: 'badge badge-repeat' }, 'Previous concern') : null),
-        h('div', {}, h('span', { class: 'tl-note-label' }, 'Teacher action'), c.teacherAction ?? 'Not given'),
-        note('Teacher notes', c.teacherNotes),
-        h('div', {}, h('span', { class: 'tl-note-label' }, 'PT action'),
-          c.awaitingPt ? h('span', { class: 'badge badge-awaiting' }, AWAITING_PT) : c.ptAction),
-        note('PT notes', c.ptNotes),
-        h('div', { class: 'muted small' }, `${c.department} row ${c.excelRow}`))))));
+    h('div', { class: 'timeline-head' },
+      h('h3', {}, 'Timeline'),
+      h('div', { class: 'toolbar-group screen-only' },
+        h('label', { for: 'tl-group' }, 'Group by '),
+        h('select', { id: 'tl-group', 'data-testid': 'tl-group', onchange: (e) => set({ timelineGroup: e.target.value }) },
+          TIMELINE_GROUPS.map((g) => h('option', { value: g.id, selected: group === g.id }, g.label))))),
+    timelineView(timeline, group, { inFilter, deptClass, hideNotes: dash.hideNotes }));
+}
+
+const DEPT_COLOURS = 8;
+const TIMELINE_GROUPS = [
+  { id: 'date', label: 'Date (one timeline)' },
+  { id: 'teacher', label: 'Teacher' },
+  { id: 'subject', label: 'Subject' },
+  { id: 'department', label: 'Department' },
+];
+
+/** The pupil's concerns as cards: one timeline by date, or one short timeline per teacher, subject or department. */
+function timelineView(timeline, group, opts) {
+  const list = (items) => h('ol', { class: 'timeline' }, items.map((c) => timelineCard(c, opts)));
+  if (group === 'date') return h('div', { 'data-testid': 'timeline' }, list(timeline));
+  const groups = new Map();
+  for (const c of timeline) {
+    const key = c[group] ?? `No ${group} given`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(c);
+  }
+  const sorted = [...groups].sort((a, b) => b[1].length - a[1].length || String(a[0]).localeCompare(String(b[0])));
+  return h('div', { 'data-testid': 'timeline', class: 'tl-groups' }, sorted.map(([key, items]) => {
+    // What the concerns in this group have in common, so the heading says e.g. which department a teacher is in.
+    const context = ['department', 'subject', 'level'].filter((f) => f !== group)
+      .map((f) => [...new Set(items.map((c) => c[f]).filter(Boolean))].join(', ')).filter(Boolean).join(' · ');
+    return h('section', { class: 'tl-group', 'data-testid': 'timeline-group' },
+      h('h4', { class: 'tl-group-head' },
+        h('span', { class: 'tl-group-name' }, key),
+        h('span', { class: 'tl-group-count' }, plural(items.length, 'concern')),
+        context ? h('span', { class: 'tl-group-context' }, context) : null),
+      list(items));
+  }));
+}
+
+function timelineCard(c, { inFilter, deptClass, hideNotes }) {
+  const field = (label, value, cls = '') => h('div', { class: `tl-field ${cls}`.trim() },
+    h('span', { class: 'tl-field-label' }, label), h('span', { class: 'tl-field-value' }, value ?? 'Not given'));
+  const note = (label, text) => (text ? h('div', { class: 'tl-line' }, h('span', { class: 'tl-note-label' }, label),
+    hideNotes ? h('span', { class: 'muted' }, HIDDEN_NOTE) : h('span', { class: 'note-text' }, text)) : null);
+  return h('li', { class: `tl-item ${deptClass(c.department)}${inFilter.has(c.id) ? '' : ' outside'}`, 'data-testid': 'timeline-item' },
+    h('div', { class: 'tl-card' },
+      h('div', { class: 'tl-top' },
+        h('span', { class: 'tl-date' }, c.date ? formatDate(c.date) : 'No date'),
+        h('strong', { class: 'tl-concern' }, c.concern ?? 'Concern not given'),
+        c.previousConcern === 'Yes' ? h('span', { class: 'badge badge-repeat' }, 'Previous concern') : null,
+        c.awaitingPt ? h('span', { class: 'badge badge-awaiting' }, AWAITING_PT) : null),
+      h('div', { class: 'tl-fields' },
+        field('Department', c.department, 'tl-dept'),
+        field('Subject', c.subject),
+        field('Level', c.level),
+        field('Teacher', c.teacher, 'tl-teacher')),
+      h('div', { class: 'tl-actions' },
+        h('div', { class: 'tl-col' },
+          h('div', { class: 'tl-col-head' }, 'Teacher'),
+          h('div', { class: 'tl-line' }, h('span', { class: 'tl-note-label' }, 'Action'), c.teacherAction ?? 'Not given'),
+          note('Notes', c.teacherNotes)),
+        h('div', { class: 'tl-col' },
+          h('div', { class: 'tl-col-head' }, 'PT'),
+          h('div', { class: 'tl-line' }, h('span', { class: 'tl-note-label' }, 'Action'),
+            c.awaitingPt ? h('span', { class: 'badge badge-awaiting' }, AWAITING_PT) : c.ptAction),
+          note('Notes', c.ptNotes))),
+      h('div', { class: 'tl-source' }, `${c.department} row ${c.excelRow}`)));
 }
 
 // ---- Shell -------------------------------------------------------------------------
