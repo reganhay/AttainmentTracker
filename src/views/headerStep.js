@@ -157,7 +157,7 @@ export function renderHeaderStep(o) {
 
   return h('section', { class: 'card', 'aria-labelledby': 'headers-heading', 'data-testid': 'header-step' },
     h('div', { class: 'card-head' },
-      h('h2', { id: 'headers-heading' }, '3. Confirm header rows'),
+      h('h2', { id: 'headers-heading', tabindex: '-1' }, '3. Confirm header rows'),
       h('button', { type: 'button', class: 'link', onclick: o.onBack, 'data-testid': 'back-to-sheets' }, 'Back to sheets'),
     ),
     h('p', { class: 'muted' }, 'For each sheet, check the highlighted row holds the column headings. If not, choose the right row. Names are hidden in this preview.'),
@@ -201,7 +201,7 @@ export function renderHeaderStep(o) {
     ),
 
     h('div', { class: 'actions step-footer' },
-      h('span', { 'data-testid': 'confirmed-count', 'aria-live': 'polite' }, `${confirmedCount} of ${o.sheets.length} sheets confirmed`),
+      h('span', { 'data-testid': 'confirmed-count', 'data-announce': '' }, `${confirmedCount} of ${o.sheets.length} sheets confirmed`),
       readyToConfirmAll && !allConfirmed
         ? h('button', { type: 'button', id: 'confirm-all', class: 'secondary', onclick: o.onConfirmAll, 'data-testid': 'confirm-all' }, 'Confirm all suggested rows')
         : null,

@@ -135,14 +135,28 @@ export function pupilTimeline(concerns, candidateNumber) {
       || a.department.localeCompare(b.department) || a.excelRow - b.excelRow);
 }
 
+const SEARCH_FIELDS = ['department', 'candidateNumber', 'subject', 'level', 'teacher', 'concern', 'teacherAction', 'ptActionLabel'];
+// Lower-case search text for each row, made once per row and mode (in memory only).
+const haystacks = new WeakMap();
+function haystack(c, includeNames, includeNotes) {
+  const mode = (includeNames ? 1 : 0) + (includeNotes ? 2 : 0);
+  let cached = haystacks.get(c);
+  if (!cached) { cached = []; haystacks.set(c, cached); }
+  if (cached[mode] == null) {
+    const fields = [...SEARCH_FIELDS];
+    if (includeNames) fields.push('knownAs', 'surname');
+    if (includeNotes) fields.push('teacherNotes', 'ptNotes');
+    // \u0000 between fields, so a search can't match across two of them.
+    cached[mode] = fields.map((f) => (c[f] == null ? '' : String(c[f]).toLowerCase())).join('\u0000');
+  }
+  return cached[mode];
+}
+
 /** Free-text search over the visible fields of a concern row. */
 export function searchConcerns(rows, query, { includeNames = true, includeNotes = true } = {}) {
   const q = query.trim().toLowerCase();
   if (!q) return rows;
-  const fields = ['department', 'candidateNumber', 'subject', 'level', 'teacher', 'concern', 'teacherAction', 'ptActionLabel'];
-  if (includeNames) fields.push('knownAs', 'surname');
-  if (includeNotes) fields.push('teacherNotes', 'ptNotes');
-  return rows.filter((c) => fields.some((f) => c[f] != null && String(c[f]).toLowerCase().includes(q)));
+  return rows.filter((c) => haystack(c, includeNames, includeNotes).includes(q));
 }
 
 /** Sort rows by a column; dates and level use their real order. */

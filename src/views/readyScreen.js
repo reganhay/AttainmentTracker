@@ -61,7 +61,7 @@ export function renderReadyScreen({ model, summary, onBack, onOpen }) {
 
   return h('section', { class: 'card', 'aria-labelledby': 'ready-heading', 'data-testid': 'ready' },
     h('div', { class: 'card-head' },
-      h('h2', { id: 'ready-heading' }, 'Ready'),
+      h('h2', { id: 'ready-heading', tabindex: '-1' }, 'Ready'),
       h('button', { type: 'button', class: 'link', onclick: onBack }, 'Back to header rows'),
     ),
     h('p', { 'data-testid': 'ready-summary' }, `${s.concerns} concern rows from ${plural(s.departments, 'sheet')}.`),

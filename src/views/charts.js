@@ -42,7 +42,7 @@ const empty = () => h('p', { class: 'muted chart-empty' }, 'No concerns match th
  * @param {{ title: string, testid: string, rows: { key: string, total: number, parts?: Record<string, number> }[],
  *   stacked?: boolean, onSelect?: (key: string) => void, selectHint?: string, unit?: string }} o
  */
-export function barChart({ title, testid, rows, stacked = false, onSelect = null, selectHint = '', unit = 'concerns' }) {
+export function barChart({ title, testid, rows, stacked = false, onSelect = null, selectHint = '', unit = 'concerns', focusAfter = null }) {
   const max = Math.max(1, ...rows.map((r) => r.total));
   const series = stacked ? SERIES.filter((s) => rows.some((r) => r.parts?.[s])) : [];
   const body = rows.map((r) => {
@@ -61,15 +61,18 @@ export function barChart({ title, testid, rows, stacked = false, onSelect = null
       bar.append(h('span', { class: 'seg series-1' }));
     }
     const summary = stacked ? series.filter((s) => r.parts?.[s]).map((s) => `${s} ${r.parts[s]}`).join(', ') : '';
-    const aria = `${label}: ${fmt(r.total)} ${unit}${summary ? ` (${summary})` : ''}${onSelect ? `. ${selectHint}` : ''}`;
+    // The accessible name starts with the visible label and value, then adds
+    // the unit, the split by type and the hint for screen readers.
+    const extra = ` ${unit}${summary ? ` (${summary})` : ''}${onSelect ? `. ${selectHint}` : ''}`;
     const inner = [
-      h('span', { class: 'bar-label' }, label),
-      h('span', { class: 'bar-track' }, bar),
+      h('span', { class: 'bar-label' }, label), ' ',
+      h('span', { class: 'bar-track', 'aria-hidden': 'true' }, bar),
       h('span', { class: 'bar-value' }, fmt(r.total)),
+      h('span', { class: 'visually-hidden' }, extra),
     ];
     return onSelect
-      ? h('button', { type: 'button', class: 'bar-row', 'aria-label': aria, ...tip(fmt(r.total), `${label} (${unit})`), onclick: () => onSelect(label) }, inner)
-      : h('div', { class: 'bar-row', role: 'listitem', 'aria-label': aria, tabindex: '0', ...tip(fmt(r.total), `${label} (${unit})`) }, inner);
+      ? h('button', { type: 'button', class: 'bar-row', 'data-focus-after': focusAfter, ...tip(fmt(r.total), `${label} (${unit})`), onclick: () => onSelect(label) }, inner)
+      : h('div', { class: 'bar-row', role: 'listitem', tabindex: '0', ...tip(fmt(r.total), `${label} (${unit})`) }, inner);
   });
 
   const headers = ['', 'Total', ...series];

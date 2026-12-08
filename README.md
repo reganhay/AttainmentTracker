@@ -5,7 +5,7 @@ It lets PTs, DHTs and Guidance staff open the workbook, choose which
 department sheets to include, confirm each sheet's header row, and explore
 concerns linked by pupil across departments.
 
-**Status:** Stage 4 (the dashboard: overview, pupils, pupil profiles, follow-up list, department breakdowns) is complete. See [PLAN.md](PLAN.md) for the full plan.
+**Status:** Stage 5 (accessibility, printing, performance and friendly errors) is complete. See [PLAN.md](PLAN.md) for the full plan.
 
 ## Data protection
 
@@ -48,6 +48,28 @@ concerns linked by pupil across departments.
      of every concern row that you can search and sort.
 9. Before sharing your screen or projecting, tick **Mask names** (initials only) and
    **Hide notes**.
+10. To print a pupil profile or a table, use the browser's print (Ctrl+P). The printout leaves
+    out the filters and buttons, shows notes in full and starts with a **personal-data warning**.
+    Keep printouts secure and shred them when no longer needed.
+
+### Keyboard and screen readers
+
+- Press **Tab** on any screen to reach **Skip to main content**.
+- When a new screen opens, focus moves to its heading.
+- On the dashboard tabs, use the **arrow keys**, **Home** and **End**.
+- In a pupil profile, **Escape** or **Back** returns you to the pupil you opened.
+- Every chart has a **Show as a table** view, and changes such as the number of concerns shown
+  are read out by screen readers.
+
+### If the workbook won't open
+
+| Message | What to do |
+|---|---|
+| Password-protected | Remove the password in Excel (File, Info, Protect Workbook), save it on your council device, and open it again. |
+| Temporary file Excel makes (`~$…`) | You chose Excel's lock file. Choose the workbook itself. |
+| Open in Excel, moved or renamed | Close the workbook in Excel (or choose it again if it moved), then try again. |
+| Old-style `.xls` or CSV | Open it in Excel and **Save As** an Excel Workbook (`.xlsx`). |
+| Not a readable Excel workbook | Open it in Excel and save it again. |
 
 ## Development
 
@@ -58,7 +80,7 @@ npm install            # also enables the privacy pre-commit hook
 npm run dev            # live-reload dev server (no CSP in dev mode)
 npm run build          # -> dist/AttainmentDashboard.html (single file)
 npm test               # unit tests
-npm run test:e2e       # build + browser tests (offline / no-network checks)
+npm run test:e2e       # build + browser tests (offline, accessibility, printing, 10 × 2,000-row performance)
 npm run privacy:check  # scan every tracked file for data
 ```
 

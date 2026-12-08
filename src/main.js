@@ -1,7 +1,7 @@
 import './styles.css';
 import readExcelFile from 'read-excel-file/browser';
 import { PRIVACY_NOTICE } from './privacy.js';
-import { loadWorkbook, WorkbookLoadError } from './ingest/loadWorkbook.js';
+import { checkFile, friendlyFileError, loadWorkbook } from './ingest/loadWorkbook.js';
 import { includedSheets, listSheets } from './ingest/sheets.js';
 import { initialHeaderConfig, withHeaderRow, withMapping } from './ingest/headers.js';
 import { reportLevel, validateSheet } from './ingest/validate.js';
@@ -41,12 +41,12 @@ async function openFile(file, error) {
   if (!file) { setState({ error: error ?? null }); return; }
   setState({ busy: true, error: null });
   try {
+    checkFile(file);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const workbook = await loadWorkbook(bytes, file.name, (b) => readExcelFile(b));
     setState({ ...initialState(), step: 'sheets', workbook, sheets: listSheets(workbook.sheets) });
   } catch (err) {
-    const message = err instanceof WorkbookLoadError ? err.message : 'The workbook could not be read. If it is open in Excel, close it and try again.';
-    setState({ busy: false, error: message });
+    setState({ busy: false, error: friendlyFileError(err).message });
   }
 }
 
@@ -178,23 +178,104 @@ function render() {
   // The screen is rebuilt on every change; keep keyboard focus where it was.
   const active = document.activeElement;
   const focusedId = active?.id;
+  const focusAfter = active?.dataset?.focusAfter;
   const caret = active && typeof active.selectionStart === 'number' && /^(text|search)$/.test(active.type)
     ? [active.selectionStart, active.selectionEnd] : null;
+  const skip = h('a', { class: 'skip-link', href: '#main', onclick: (e) => { e.preventDefault(); document.getElementById('main')?.focus(); } }, 'Skip to main content');
   root.replaceChildren(
+    skip,
     h('header', { class: 'app-header' },
       h('h1', {}, 'Attainment Tracker Dashboard'),
       h('span', { class: 'version' }, `v${APP_VERSION}`)),
-    h('main', { class: state.step === 'dashboard' ? 'wide' : null },
+    h('main', { id: 'main', tabindex: '-1', class: state.step === 'dashboard' ? 'wide' : null },
       h('p', { class: 'privacy-notice', role: 'note', 'data-testid': 'privacy-notice' },
         h('strong', {}, 'Data protection:'), ' ', PRIVACY_NOTICE),
+      h('p', { class: 'print-only print-warning', 'data-testid': 'print-warning' },
+        h('strong', {}, 'Contains personal data about pupils. '),
+        'Printed ', h('span', { class: 'print-date' }, printDate()), ' from the Attainment Tracker Dashboard. ',
+        'Keep it secure, do not leave it unattended, and shred it when it is no longer needed.'),
       body),
   );
-  if (focusedId) {
-    const el = document.getElementById(focusedId);
-    el?.focus();
-    if (el && caret) el.setSelectionRange(...caret);
-  }
+  restoreFocus({ focusedId, focusAfter, caret });
+  announce();
 }
+
+function printDate() {
+  return new Date().toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' });
+}
+
+// ---- Keyboard focus and screen-reader announcements (Stage 5) ----------------
+
+const HEADINGS = { load: 'load-heading', sheets: 'sheets-heading', headers: 'headers-heading', ready: 'ready-heading', dashboard: 'dashboard-heading' };
+let shown = { step: 'load', profile: null, tab: 'overview' };
+
+function focusById(id) {
+  const el = id && document.getElementById(id);
+  if (!el || el.disabled) return false;
+  el.focus();
+  return document.activeElement === el;
+}
+
+/**
+ * Where focus goes after a render:
+ * - a new screen: its heading, so a screen reader reads where you are;
+ * - a pupil profile opened: the pupil's name; closed: the link that opened it;
+ * - otherwise the element that had focus (found again by id), or the element
+ *   it names in data-focus-after when it has gone or been disabled.
+ */
+function restoreFocus({ focusedId, focusAfter, caret }) {
+  const before = shown;
+  const profile = state.step === 'dashboard' ? state.dash.profile : null;
+  shown = { step: state.step, profile, tab: state.dash.tab };
+  if (before.step !== state.step) { focusById(HEADINGS[state.step]); return; }
+  if (profile && profile !== before.profile) { focusById('profile-heading'); return; }
+  if (!profile && before.profile) {
+    const link = document.querySelector(`#dash-panel [data-cn="${CSS.escape(before.profile)}"]`);
+    if (link) { link.focus(); return; }
+    focusById(`tab-${state.dash.tab}`);
+    return;
+  }
+  if (focusById(focusedId)) {
+    const el = document.activeElement;
+    if (caret && typeof el.setSelectionRange === 'function') el.setSelectionRange(...caret);
+    return;
+  }
+  focusById(focusAfter);
+}
+
+/**
+ * One live region that is never rebuilt, so screen readers hear changes such
+ * as "Showing 40 of 300 concerns". Views mark the text to read with
+ * data-announce. Counts only: never names, numbers or notes.
+ */
+const announcer = h('div', { class: 'visually-hidden', role: 'status', 'aria-live': 'polite', 'data-testid': 'announcer' });
+document.body.append(announcer);
+let lastAnnouncement = '';
+let lastAnnouncedStep = null;
+function announce() {
+  const text = [...document.querySelectorAll('#app [data-announce]')].map((el) => el.textContent.trim()).filter(Boolean).join(' ');
+  const stepChanged = lastAnnouncedStep !== state.step;
+  lastAnnouncedStep = state.step;
+  if (stepChanged) { lastAnnouncement = text; return; } // the focused heading announces a new screen
+  if (text === lastAnnouncement) return;
+  lastAnnouncement = text;
+  announcer.textContent = text;
+}
+
+/** If something unexpected fails, say so plainly instead of leaving a broken page. */
+function showUnexpectedError() {
+  const root = document.getElementById('app');
+  if (!root || root.querySelector('[data-testid="unexpected-error"]')) return;
+  root.prepend(h('p', { class: 'error unexpected', role: 'alert', 'data-testid': 'unexpected-error' },
+    'Something went wrong in the dashboard. Nothing has been saved or sent anywhere. ',
+    h('button', { type: 'button', class: 'link', onclick: () => location.reload() }, 'Reload the page'),
+    ' and open the workbook again.'));
+}
+window.addEventListener('error', showUnexpectedError);
+window.addEventListener('beforeprint', () => {
+  for (const el of document.querySelectorAll('.print-date')) el.textContent = printDate();
+});
+window.addEventListener('unhandledrejection', showUnexpectedError);
 
 // Stop the browser opening a file dropped outside the drop zone.
 for (const type of ['dragover', 'drop']) window.addEventListener(type, (e) => e.preventDefault());

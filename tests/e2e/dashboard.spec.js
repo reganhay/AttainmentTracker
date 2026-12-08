@@ -77,7 +77,7 @@ test('full journey: load, exclude a sheet, confirm headers, filter and open a pu
   // Selecting a department bar filters the whole dashboard.
   const dept = kept[1];
   const inDept = concerns.filter((c) => c.department === dept);
-  await page.getByTestId('chart-departments').getByRole('button', { name: new RegExp(`^${dept}:`) }).click();
+  await page.getByTestId('chart-departments').getByRole('button', { name: new RegExp(`^${dept} \\d`) }).click();
   await expect(page.getByTestId('filter-department')).toHaveValue(dept);
   await expect(page.getByTestId('filter-status')).toContainText(`Showing ${inDept.length} of ${concerns.length} concerns. Department: ${dept}`);
   await expect(page.getByTestId('ov-concerns')).toContainText(String(inDept.length));
@@ -168,9 +168,10 @@ test('follow-up list, whole-sheet table and closing the file', async ({ page }) 
   await expect(page.getByTestId('rows-search')).toHaveValue('Long fake note');
   await expect(page.getByTestId('concern-row')).toHaveCount(1);
   const note = page.getByTestId('long-note');
-  await expect(note).not.toContainText(LONG_NOTE);
+  const onScreen = note.locator('span.screen-only');
+  await expect(onScreen).not.toContainText(LONG_NOTE);
   await note.getByRole('button', { name: 'more' }).click();
-  await expect(note).toContainText(LONG_NOTE);
+  await expect(onScreen).toContainText(LONG_NOTE);
 
   // Sort by date, oldest first.
   await page.getByTestId('rows-search').fill('');

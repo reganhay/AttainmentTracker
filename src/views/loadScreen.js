@@ -41,7 +41,7 @@ export function renderLoadScreen({ onFile, busy, error }) {
   });
 
   return h('section', { class: 'card', 'aria-labelledby': 'load-heading' },
-    h('h2', { id: 'load-heading' }, '1. Open the workbook'),
+    h('h2', { id: 'load-heading', tabindex: '-1' }, '1. Open the workbook'),
     h('p', { class: 'muted' }, 'Open the attainment log from your device or council drive. It is read on this device only.'),
     input,
     zone,

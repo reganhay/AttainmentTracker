@@ -51,6 +51,11 @@ export const DEPARTMENTS = [
   { name: 'Sciences', subjects: ['Biology', 'Chemistry', 'Physics'], teachers: ['L Teacher', 'M Teacher', 'N Teacher'] },
   { name: 'Mathematics', subjects: ['Mathematics', 'Applications of Maths'], teachers: ['O Teacher', 'P Teacher', 'Q Teacher'] },
   { name: 'English', subjects: ['English'], teachers: ['R Teacher', 'S Teacher', 'T Teacher'] },
+  // Further departments, so the Stage 5 performance test can build a 10-sheet workbook.
+  { name: 'Social Subjects', subjects: ['Geography', 'History', 'Modern Studies'], teachers: ['U Teacher', 'V Teacher', 'W Teacher'] },
+  { name: 'Expressive Arts', subjects: ['Art & Design', 'Drama', 'Music'], teachers: ['X Teacher', 'Y Teacher', 'Z Teacher'] },
+  { name: 'RMPS', subjects: ['RMPS'], teachers: ['AA Teacher', 'AB Teacher'] },
+  { name: 'Support for Learning', subjects: ['Study Skills'], teachers: ['AC Teacher', 'AD Teacher'] },
 ];
 
 const FIRST_NAMES = ['Alex', 'Bailey', 'Casey', 'Dana', 'Eden', 'Finley', 'Gray', 'Harper', 'Indy', 'Jordan', 'Kai', 'Logan', 'Morgan', 'Nova', 'Oakley', 'Parker', 'Quinn', 'Reese', 'Sky', 'Taylor', 'Umi', 'Val', 'Wren', 'Xan', 'Yael', 'Zuri'];

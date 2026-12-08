@@ -59,7 +59,7 @@ export function renderSheetPicker({ fileName, sheets, onChange, onContinue, onRe
 
   return h('section', { class: 'card', 'aria-labelledby': 'sheets-heading' },
     h('div', { class: 'card-head' },
-      h('h2', { id: 'sheets-heading' }, '2. Choose sheets'),
+      h('h2', { id: 'sheets-heading', tabindex: '-1' }, '2. Choose sheets'),
       h('button', { type: 'button', class: 'link', onclick: onReset, 'data-testid': 'reset' }, 'Close this file'),
     ),
     h('p', { 'data-testid': 'file-summary' },
@@ -102,7 +102,7 @@ export function renderSheetPicker({ fileName, sheets, onChange, onContinue, onRe
       : null,
 
     h('div', { class: 'actions' },
-      h('span', { 'data-testid': 'selection-count', 'aria-live': 'polite' }, `${chosen.length} of ${sheets.length} sheets included`),
+      h('span', { 'data-testid': 'selection-count', 'data-announce': '' }, `${chosen.length} of ${sheets.length} sheets included`),
       h('button', { type: 'button', class: 'primary', disabled: chosen.length === 0, onclick: onContinue, 'data-testid': 'continue' },
         chosen.length === 0 ? 'Choose at least one sheet' : `Continue with ${chosen.length} sheet${chosen.length === 1 ? '' : 's'}`),
     ),
