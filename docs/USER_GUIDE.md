@@ -51,8 +51,10 @@ and everything is cleared when you close the window.
 | **Follow-up** | Concerns with no PT action yet, oldest first, with days waiting. |
 | **Departments & subjects** | Breakdowns by subject, level, teacher and action, and a searchable, sortable table of every concern, including notes. |
 
-A **pupil profile** shows every concern for that pupil across all departments as a timeline, with teacher and
-PT actions and notes. Concerns outside your current filters are still shown, slightly faded. **Back** (or Escape)
+A **pupil profile** shows every concern for that pupil across all departments as a timeline. Each concern is a
+card showing its department, subject, level and teacher, with the teacher's and PT's actions and notes side by side.
+Each department has its own colour. Use **Group by** to see the concerns from each teacher, subject or department
+together. Concerns outside your current filters are still shown, slightly faded. **Back** (or Escape)
 returns you to where you were.
 
 Every chart has **Show as a table**.
