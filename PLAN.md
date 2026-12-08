@@ -231,7 +231,7 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 - Pilot with one department, gather feedback, then roll out school-wide.
 
 **Delivered:**
-- **Version `1.0.0-pilot.1`** (shown in the dashboard's header).
+- **Version `1.0.0-pilot.1`** (shown in the dashboard's header), then **`1.0.0-pilot.2`** after the first test run with the real workbook (see the decisions log): template rows skipped, impossible dates flagged, and a new Overview with departments at a glance and concern themes.
 - **`npm run release`** runs the unit and browser tests, then `tools/release.mjs`, which: refuses to build from uncommitted changes (`--allow-dirty` makes a clearly marked trial build); runs the privacy check; builds the dashboard and checks it has the Content-Security-Policy and no outside scripts or styles; records which packages are bundled into it (fflate, read-excel-file, worker-f); runs `npm audit` on the runtime dependencies; and writes `release/attainment-dashboard-v<version>/` plus a zip and its checksum:
   - `AttainmentDashboard.html`, `User-Guide.html`, `Data-Protection-Notes.html`, `THIRD-PARTY-LICENCES.txt` (licences of the bundled code), `RELEASE-NOTES.txt` (version, commit, checksum, audit result) and `SHA256SUMS.txt`.
   - The documents are written in Markdown (`docs/USER_GUIDE.md`, `docs/DATA_PROTECTION.md`) and turned into offline, printable pages (with their own CSP) using `marked` (dev only). The version, date, checksum, CSP, bundled packages and audit result are filled in automatically.
@@ -241,6 +241,8 @@ Global filters at the top: Department, Subject, Level, Teacher, Concern type, Da
 - **Pilot and roll-out plan** (`docs/PILOT.md`): checklist before the pilot, what pilot users should try, a 14-question feedback form (with a reminder never to send pupil data or screenshots), criteria for roll-out, roll-out steps and how to make later updates.
 - **GitHub release workflow** (`.github/workflows/release.yml`): pushing a tag `v<version>` that matches `package.json` runs the tests and the release script, then publishes a GitHub release (marked pre-release for versions such as `-pilot.1`) with the zip, its checksum, the dashboard and `SHA256SUMS.txt`. CI also runs the release script on every push so it keeps working.
 - 4 new unit tests (`tests/unit/release.test.js`).
+
+**First test run (2026-12-08):** done by the tool owner with the real workbook; the Pupils and Follow-up views were useful, and the problems found are fixed in `1.0.0-pilot.2`.
 
 **Still to do (by the school):** fill in the contacts and the agreed file location in `docs/` (the release script lists any left), share the data-protection notes with the DPO, run the pilot with `docs/PILOT.md`, then release `1.0.0` for roll-out.
 
