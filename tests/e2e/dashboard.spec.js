@@ -77,6 +77,11 @@ test('full journey: load, exclude a sheet, confirm headers, filter and open a pu
     await expect(card.getByTestId('glance-pupils')).toContainText(`${distinct(mine, (c) => c.candidateNumber)} pupils`);
     await expect(card.getByTestId('glance-awaiting')).toHaveText(String(mine.filter((c) => c.ptAction == null).length));
     await expect(card.getByTestId('dept-flags')).toBeVisible();
+    // Main themes: the largest first, with share and count; no escalation figure.
+    const top = ['Attendance', 'Behaviour', 'Results & assessments']
+      .map((t) => [t, mine.filter((c) => themesOf(c.concern).includes(t)).length]).sort((a, b) => b[1] - a[1])[0];
+    await expect(card.getByTestId('glance-themes').locator('li').first()).toContainText(`(${top[1]})`);
+    await expect(card).not.toContainText('scalat');
   }
 
   // Concern themes, with a tooltip on hover.
@@ -358,10 +363,11 @@ test('department and theme pages: open from the Overview, dig in, and come back'
   await expect(page.getByTestId('dp-pupils')).toContainText(String(distinct(mine, (c) => c.candidateNumber)));
   await expect(page.getByTestId('dp-teachers')).toContainText(String(distinct(mine, (c) => c.teacher)));
   await expect(page.getByTestId('dp-awaiting')).toContainText(String(awaiting.length));
-  // Backlog by wait band, trend, teachers, subjects, levels, themes, escalation, then the concern rows.
+  // Backlog by wait band, trend, teachers, subjects, levels, themes, then the concern rows (no escalation).
   const bandTotal = (await Promise.all(['old', 'mid', 'new'].map(async (b) => Number(await page.getByTestId(`page-band-${b}`).locator('.band-value').textContent())))).reduce((a, b) => a + b, 0);
   expect(bandTotal).toBe(awaiting.length);
-  for (const id of ['page-trend', 'page-weeks', 'page-teachers', 'page-subjects', 'page-levels', 'page-themes', 'page-escalation']) await expect(page.getByTestId(id)).toBeVisible();
+  for (const id of ['page-trend', 'page-weeks', 'page-teachers', 'page-subjects', 'page-levels', 'page-themes', 'dp-repeat']) await expect(page.getByTestId(id)).toBeVisible();
+  await expect(page.getByTestId('department-page')).not.toContainText('scalat');
   await expect(page.getByTestId('page-count')).toHaveText(`${mine.length} concerns`);
   await expect(page.getByTestId('page-row')).toHaveCount(Math.min(50, mine.length)); // 50 at a time
   await page.getByTestId('page-row').first().getByTestId('row-toggle').click();

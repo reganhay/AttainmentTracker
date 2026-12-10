@@ -5,8 +5,7 @@
  * - Follow-up backlog: concerns with no PT action yet, by how long they have waited;
  * - Volume: concerns and pupils compared with the other departments, and the
  *   change over the last 4 weeks against the 4 weeks before;
- * - Escalation: concerns referred to Guidance or marked "All supports
- *   exhausted", and repeat concerns;
+ * - Repeat concerns (the same pupil and subject again, or Previous Concern);
  * - Theme mix: which concern themes dominate.
  *
  * The workbook holds no class sizes or staff numbers, so "against size" means
@@ -21,10 +20,6 @@ const DAY = 86400000;
 const WEEK = 7 * DAY;
 export const TREND_WEEKS = 4;
 export const SPARK_WEEKS = 8;
-
-export const REFERRED = 'Referred to Guidance';
-export const EXHAUSTED = 'All supports exhausted';
-export const isEscalated = (c) => c.teacherAction === REFERRED || c.ptAction === EXHAUSTED;
 
 const utcDay = (d) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 
@@ -79,7 +74,7 @@ export function groupSignals(concerns, keysOf, { today, order = null }) {
     if (!g) {
       g = {
         key, rows: [], pupils: new Set(), teachers: new Set(), awaiting: 0, bands: { old: 0, mid: 0, new: 0, nodate: 0 }, oldestDays: null,
-        referred: 0, exhausted: 0, escalated: 0, repeat: 0, recent: 0, previous: 0, weeks: Array(SPARK_WEEKS).fill(0), depts: new Map(),
+        repeat: 0, recent: 0, previous: 0, weeks: Array(SPARK_WEEKS).fill(0), depts: new Map(),
       };
       groups.set(key, g);
     }
@@ -98,9 +93,6 @@ export function groupSignals(concerns, keysOf, { today, order = null }) {
         g.bands[waitBand(days)]++; // WAIT_BANDS: 4+ weeks, 2–4 weeks, under 2 weeks, no date
         if (days != null && (g.oldestDays == null || days > g.oldestDays)) g.oldestDays = days;
       }
-      if (c.teacherAction === REFERRED) g.referred++;
-      if (c.ptAction === EXHAUSTED) g.exhausted++;
-      if (isEscalated(c)) g.escalated++;
       if (repeats.has(c.id)) g.repeat++;
       if (c.date && end) {
         const d = c.date.getTime();
@@ -113,7 +105,7 @@ export function groupSignals(concerns, keysOf, { today, order = null }) {
   }
   let list = [...groups.values()].map((g) => ({
     key: g.key, concerns: g.rows.length, pupils: g.pupils.size, teachers: g.teachers.size, awaiting: g.awaiting, bands: g.bands,
-    oldestDays: g.oldestDays, referred: g.referred, exhausted: g.exhausted, escalated: g.escalated, escalatedPct: pct(g.escalated, g.rows.length),
+    oldestDays: g.oldestDays,
     repeat: g.repeat, repeatPct: pct(g.repeat, g.rows.length), recent: g.recent, previous: g.previous, weeks: g.weeks,
     themes: countThemes(g.rows).map((x) => ({ ...x, pct: pct(x.total, g.rows.length) })),
     departments: [...g.depts].map(([key, total]) => ({ key, total })).sort((a, b) => b.total - a.total || a.key.localeCompare(b.key)),
@@ -122,7 +114,6 @@ export function groupSignals(concerns, keysOf, { today, order = null }) {
   return {
     groups: list,
     window: end ? { end, recentFrom: new Date(recentFrom), previousFrom: new Date(previousFrom), sparkFrom: new Date(firstSpark) } : null,
-    school: { concerns: concerns.length, escalated: concerns.filter(isEscalated).length, escalatedPct: pct(concerns.filter(isEscalated).length, concerns.length) },
   };
 }
 
@@ -138,23 +129,19 @@ export const SIGNAL_RULES = [
   { id: 'backlog', label: 'Waiting 4+ weeks', rule: 'any concern has waited 4 weeks or more for a PT action' },
   { id: 'volume', label: 'More concerns than most', rule: 'at least 1.5 times the middle department\'s number of concerns (with 3 or more departments)' },
   { id: 'rising', label: 'Rising', rule: `at least 5 more concerns in the last ${TREND_WEEKS} weeks than the ${TREND_WEEKS} before, and at least half as many again` },
-  { id: 'escalation', label: 'Escalating', rule: 'at least 3 concerns referred to Guidance or with all supports exhausted, and a share at least 1.5 times the whole school\'s' },
 ];
 
 /**
  * Add `flags` to each department's signals: what stands out compared with the
  * other departments. Each flag is { id, text }.
  */
-export function addFlags({ groups, school }) {
+export function addFlags({ groups }) {
   const mid = median(groups.map((g) => g.concerns));
   return groups.map((g) => {
     const flags = [];
     if (g.bands.old) flags.push({ id: 'backlog', text: `${g.bands.old} waiting 4+ weeks for PT action` });
     if (groups.length >= 3 && g.concerns >= 5 && g.concerns >= 1.5 * mid) flags.push({ id: 'volume', text: `More concerns than most departments (${g.concerns}; middle ${Math.round(mid)})` });
     if (g.recent - g.previous >= 5 && g.recent >= 1.5 * g.previous) flags.push({ id: 'rising', text: `Rising: ${g.recent} in the last ${TREND_WEEKS} weeks, ${g.previous} in the ${TREND_WEEKS} before` });
-    if (g.escalated >= 3 && school.escalatedPct > 0 && g.escalatedPct >= 1.5 * school.escalatedPct) {
-      flags.push({ id: 'escalation', text: `${g.escalatedPct}% escalated (whole school ${school.escalatedPct}%)` });
-    }
     return { ...g, flags };
   });
 }

@@ -73,19 +73,19 @@ Each card in **Departments at a glance** shows:
   **under 2 weeks**, and the longest wait. Select the number to see those concerns in Follow-up.
 - **Concerns**: how many, how many pupils, and where the department comes compared with the others. The small columns
   show the last 8 weeks, a week each, on the same scale for every department; the text gives the last 4 weeks against
-  the 4 weeks before. (The workbook has no class sizes or staff numbers, so departments are compared with each other.)
-- **Escalated**: the share of concerns *Referred to Guidance* (teacher action) or marked *All supports exhausted*
-  (PT action), against the whole school, and the number of **repeat concerns** (marked *Previous Concern*, or another
-  concern about the same pupil in the same subject).
-- **Main themes**: which concern themes make up most of the department's concerns.
+  the 4 weeks before, and the number of **repeat concerns** (marked *Previous Concern*, or another concern about the
+  same pupil in the same subject). (The workbook has no class sizes or staff numbers, so departments are compared with
+  each other.)
+- **Main themes** (across the bottom of the card): the department's four biggest concern themes, each with the share
+  of its concerns that mention it and how many. A concern can mention more than one theme.
 
 A **⚑** marks anything that stands out: concerns waiting 4 weeks or more; many more concerns than most departments;
-concerns rising sharply; or far more escalation than the whole school. *How the ⚑ signals are worked out* (under the
+or concerns rising sharply. *How the ⚑ signals are worked out* (under the
 cards) gives the exact rules. Cards with the most signals come first; use **Order** to sort by longest wait, most
 concerns or sheet order. Everything follows the filters at the top, so you can look at, say, the last 30 days.
 
 A **department page** (select the department's name) shows its headline numbers, the follow-up backlog by wait (select
-a box to see those concerns in Follow-up), concerns per week, its teachers, subjects, levels and themes, escalation,
+a box to see those concerns in Follow-up), concerns per week, its teachers, subjects, levels and themes,
 then every concern as a list you can open. Select a teacher to open their page, or a theme to open the theme's page.
 A **theme page** shows the theme across departments (in numbers, and as a share of each department's own concerns),
 its backlog, concerns per week and every concern. Pages follow your filters, apart from a filter for that department

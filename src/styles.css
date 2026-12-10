@@ -545,12 +545,14 @@ button.metric-value { color: var(--accent); }
 .spark-col { flex: 1; background: #b9cde6; border-radius: 2px 2px 0 0; }
 .spark-col.recent { background: var(--series-1); }
 
-.mini-themes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
-.mini-themes li { display: grid; grid-template-columns: minmax(0, 1fr) 3rem 2.4rem; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
-.mini-theme-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mini-bar { display: block; height: 8px; background: #f0f2f5; border-radius: 0 3px 3px 0; }
-.mini-bar span { display: block; height: 100%; background: var(--dept, var(--series-1)); border-radius: 0 3px 3px 0; }
-.mini-theme-pct { text-align: right; font-variant-numeric: tabular-nums; }
+.metric-themes { grid-column: 1 / -1; border-top: 1px solid #edf0f4; padding-top: 0.5rem; }
+.main-themes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.main-themes li { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(4rem, 1fr) 5.5rem; align-items: center; gap: 0.6rem; font-size: 0.95rem; }
+.main-theme-name { font-weight: 600; }
+.main-theme-bar { display: block; height: 14px; background: #f0f2f5; border-radius: 0 4px 4px 0; }
+.main-theme-bar span { display: block; height: 100%; background: var(--dept, var(--series-1)); border-radius: 0 4px 4px 0; min-width: 2px; }
+.main-theme-value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 0.85rem; color: var(--ink-2); }
+.main-theme-value strong { font-size: 0.95rem; color: var(--text); }
 
 /* Concern themes on the Overview. */
 .theme-rows { list-style: none; margin: 0; padding: 0; }
@@ -570,8 +572,6 @@ button.metric-value { color: var(--accent); }
 /* Department and theme pages. */
 .pt-page .card-head h2 { color: var(--dept, var(--text)); }
 .pt-page .flags { margin: 0.25rem 0 0.5rem; font-size: 0.95rem; }
-.esc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.9rem; }
-.esc-value { font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .share-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
 .share-list li { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr 3rem auto; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
 .share-list .bar { background: var(--dept); height: 14px; }
@@ -583,6 +583,6 @@ button.metric-value { color: var(--accent); }
 @media (max-width: 700px) { .dept-metrics { grid-template-columns: 1fr; } }
 @media print {
   .filter-toggle, .dept-sort { display: none !important; }
-  .waitbar, .wb, .wb-key, .spark-col, .mini-bar span, .dept-card, .share-list .bar, .theme-bar .bar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .waitbar, .wb, .wb-key, .spark-col, .main-theme-bar span, .dept-card, .share-list .bar, .theme-bar .bar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 .theme-note { margin-top: 0.75rem; }

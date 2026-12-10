@@ -17,7 +17,7 @@ import { concernsPerWeek, WAIT_BANDS } from '../dashboard/aggregate.js';
 import { describeFilters } from '../dashboard/filters.js';
 import { memoLast } from '../dashboard/memo.js';
 import {
-  addFlags, DEPT_SORTS, EXHAUSTED, groupSignals, REFERRED, SIGNAL_RULES, sortDepartments, SPARK_WEEKS, TREND_WEEKS,
+  addFlags, DEPT_SORTS, groupSignals, SIGNAL_RULES, sortDepartments, SPARK_WEEKS, TREND_WEEKS,
 } from '../dashboard/signals.js';
 import { THEME_ORDER } from '../dashboard/themes.js';
 import { LEVEL_ORDER } from '../model/concerns.js';
@@ -44,7 +44,6 @@ const memo = {
   deptRows: memoLast((rows, key) => rows.filter((c) => c.department === key)),
   themeRows: memoLast((rows, key) => rows.filter((c) => c.themes?.includes(key))),
   weeks: memoLast(concernsPerWeek),
-  school: memoLast((rows) => groupSignals(rows, () => [], { today: new Date() }).school),
   sort: memoLast((rows, key, dir, sortRows) => sortRows(rows, key, dir)),
 };
 
@@ -109,7 +108,6 @@ function windowNote(window) {
 export function departmentsAtAGlance(ctx) {
   const { model, rows, dash, set, today, deptClass, filterBy, openPage } = ctx;
   const sig = memo.dept(rows, today, model.departments);
-  const school = memo.school(rows);
   const list = sortDepartments(sig, dash.deptSort);
   const max = Math.max(1, ...sig.flatMap((g) => g.weeks));
   const byConcerns = [...sig].sort((a, b) => b.concerns - a.concerns);
@@ -130,7 +128,7 @@ export function departmentsAtAGlance(ctx) {
       h('div', { class: 'dept-cards' }, list.map((g) => {
         const i = model.departments.indexOf(g.key);
         const rank = byConcerns.indexOf(g) + 1;
-        const theme = [...g.themes].filter((t) => t.key !== 'Not given').sort((a, b) => b.total - a.total).slice(0, 3);
+        const theme = [...g.themes].filter((t) => t.key !== 'Not given').sort((a, b) => b.total - a.total).slice(0, 4);
         return h('article', { class: `dept-card ${deptClass(g.key)}${g.flags.length ? ' flagged' : ''}`, 'data-testid': 'glance-row', 'data-dept': g.key, 'aria-labelledby': `dept-name-${i}` },
           h('div', { class: 'dept-card-head' },
             h('h4', { id: `dept-name-${i}` },
@@ -159,32 +157,27 @@ export function departmentsAtAGlance(ctx) {
                 h('span', { class: 'metric-line' },
                   h('span', { class: 'metric-value', 'data-testid': 'glance-concerns' }, fmt(g.concerns)),
                   h('span', { class: 'metric-sub', 'data-testid': 'glance-pupils' }, `${plural(g.pupils, 'pupil')}${sig.length > 1 ? ` · ${ordinal(rank)} most of ${sig.length}` : ''}`)),
-                h('span', { class: 'metric-line' }, sparkline(g.weeks, max), trendWords(g)))),
-            h('div', { class: 'metric metric-escalation' },
-              h('dt', {}, 'Escalated'),
-              h('dd', {},
-                h('span', { class: 'metric-line' },
-                  h('span', { class: 'metric-value' }, `${g.escalatedPct}%`),
-                  h('span', { class: 'metric-sub' }, `${fmt(g.escalated)} referred to Guidance or supports exhausted · whole school ${school.escalatedPct}%`)),
-                h('span', { class: 'small' }, `${plural(g.repeat, 'repeat concern')} (${g.repeatPct}%)`))),
+                h('span', { class: 'metric-line' }, sparkline(g.weeks, max), trendWords(g)),
+                h('span', { class: 'metric-sub', 'data-testid': 'glance-repeat' }, `${plural(g.repeat, 'repeat concern')} (${g.repeatPct}%)`))),
+            // Full width: which themes make up the department's concerns.
             h('div', { class: 'metric metric-themes' },
               h('dt', {}, 'Main themes'),
               h('dd', {}, theme.length
-                ? h('ul', { class: 'mini-themes' }, theme.map((t) => h('li', {},
-                  h('span', { class: 'mini-theme-name', title: t.key }, t.key),
-                  h('span', { class: 'mini-bar', 'aria-hidden': 'true' }, widthSpan(t.pct)),
-                  h('span', { class: 'mini-theme-pct' }, `${t.pct}%`))))
+                ? h('ul', { class: 'main-themes', 'data-testid': 'glance-themes' }, theme.map((t) => h('li', {},
+                  h('span', { class: 'main-theme-name' }, t.key),
+                  h('span', { class: 'main-theme-bar', 'aria-hidden': 'true' }, widthSpan(t.pct)),
+                  h('span', { class: 'main-theme-value' }, h('strong', {}, `${t.pct}%`), ` (${fmt(t.total)})`))))
                 : h('span', { class: 'muted small' }, 'No concern text given')))));
       })),
       h('details', { class: 'chart-table how', 'data-testid': 'signal-rules' },
         h('summary', {}, 'How the ⚑ signals are worked out'),
         h('ul', {}, SIGNAL_RULES.map((r) => h('li', {}, h('strong', {}, `${r.label}: `), r.rule, '.')),
-          h('li', {}, 'Escalated: concerns with the teacher action “Referred to Guidance” or the PT action “All supports exhausted”. Repeat: marked Previous Concern, or a second concern about the same pupil in the same subject.'),
+          h('li', {}, 'Repeat concerns: marked Previous Concern, or a second concern about the same pupil in the same subject. Main themes: the share of the department\'s concerns that mention each theme (a concern can mention more than one).'),
           h('li', {}, 'The workbook has no class sizes or staff numbers, so departments are compared with each other. Everything follows the filters at the top.')),
         windowNote(window) ? h('p', { class: 'small' }, windowNote(window)) : null),
       tableView('Departments at a glance',
-        ['Department', 'Concerns', 'Pupils', 'Awaiting PT', '4+ weeks', '2–4 weeks', 'Under 2 weeks', 'Escalated %', 'Repeat', `Last ${TREND_WEEKS} weeks`, `${TREND_WEEKS} before`, 'Signals'],
-        sig.map((g) => [g.key, fmt(g.concerns), fmt(g.pupils), fmt(g.awaiting), fmt(g.bands.old), fmt(g.bands.mid), fmt(g.bands.new), `${g.escalatedPct}%`, fmt(g.repeat), fmt(g.recent), fmt(g.previous), fmt(g.flags.length)])),
+        ['Department', 'Concerns', 'Pupils', 'Awaiting PT', '4+ weeks', '2–4 weeks', 'Under 2 weeks', 'Repeat', `Last ${TREND_WEEKS} weeks`, `${TREND_WEEKS} before`, 'Signals'],
+        sig.map((g) => [g.key, fmt(g.concerns), fmt(g.pupils), fmt(g.awaiting), fmt(g.bands.old), fmt(g.bands.mid), fmt(g.bands.new), fmt(g.repeat), fmt(g.recent), fmt(g.previous), fmt(g.flags.length)])),
     ] : h('p', { class: 'muted chart-empty' }, 'No concerns match the filters.'));
 }
 
@@ -255,17 +248,6 @@ function bandButtons(ctx, g, kind, key) {
     h('span', { class: 'visually-hidden' }, ': see them in Follow-up'))));
 }
 
-function escalationFigure(g, school) {
-  const line = (label, n, extra = '') => h('li', {}, h('span', { class: 'esc-value' }, fmt(n)), h('span', {}, ` ${label}`), extra ? h('span', { class: 'muted' }, ` ${extra}`) : null);
-  return h('figure', { class: 'chart', 'data-testid': 'page-escalation' },
-    h('figcaption', {}, 'Escalation and repeat concerns'),
-    h('ul', { class: 'esc-list' },
-      line(`referred to Guidance (teacher action “${REFERRED}”)`, g.referred),
-      line(`with all supports exhausted (PT action “${EXHAUSTED}”)`, g.exhausted),
-      line('escalated in all', g.escalated, `(${g.escalatedPct}% of concerns; whole school ${school.escalatedPct}%)`),
-      line(g.repeat === 1 ? 'repeat concern' : 'repeat concerns', g.repeat, `(${g.repeatPct}%: marked Previous Concern, or another concern about the same pupil and subject)`)));
-}
-
 const PAGE_WIDTHS = { date: '7rem', pupil: '11rem', department: '10rem', subject: '10rem', teacher: '7.5rem', teacherAction: '12rem', ptAction: '10rem' };
 
 function pageRows(ctx, rows, { columns, caption, sortRows, widths = PAGE_WIDTHS }) {
@@ -294,7 +276,6 @@ export function departmentPage(ctx, key, { countBy, sortRows }) {
   const rows = memo.deptRows(all, key);
   const sig = memo.dept(all, today, model.departments);
   const g = sig.find((x) => x.key === key);
-  const school = memo.school(all);
   if (!g) {
     return pageShell(ctx, { kind: 'department', key, title: key, subtitle: 'Department.', filterKey: 'department', children: h('p', { 'data-testid': 'page-empty' }, 'No concerns from this department match the filters.') });
   }
@@ -312,7 +293,6 @@ export function departmentPage(ctx, key, { countBy, sortRows }) {
         tile(g.pupils, g.pupils === 1 ? 'pupil' : 'pupils', 'dp-pupils'),
         tile(g.teachers, g.teachers === 1 ? 'teacher' : 'teachers', 'dp-teachers'),
         tile(g.awaiting, 'awaiting PT action', 'dp-awaiting'),
-        tile(`${g.escalatedPct}%`, `escalated (whole school ${school.escalatedPct}%)`, 'dp-escalated'),
         tile(g.repeat, g.repeat === 1 ? 'repeat concern' : 'repeat concerns', 'dp-repeat')),
       h('h3', { class: 'section-head' }, 'Follow-up backlog'),
       g.awaiting ? [bandButtons(ctx, g, 'department', key), h('p', { class: 'muted small' }, 'Select a box to see those concerns in Follow-up.')]
@@ -330,8 +310,7 @@ export function departmentPage(ctx, key, { countBy, sortRows }) {
         barChart({
           title: 'Concern themes', testid: 'page-themes', rows: g.themes.map((t) => ({ key: t.key, total: t.total })),
           onSelect: (t) => openPage('theme', t), selectHint: 'Select a theme to open its page.', dataOf: (t) => ({ 'data-page': pageKey('theme', t) }),
-        }),
-        escalationFigure(g, school)),
+        })),
       pageRows(ctx, rows, { sortRows, caption: `Concerns from ${key}.`, columns: ['date', 'pupil', 'subject', 'teacher', 'concern', 'teacherAction', 'ptAction'], widths: PAGE_WIDTHS }),
     ],
   });
@@ -360,8 +339,7 @@ export function themePage(ctx, key, { sortRows }) {
         tile(g.concerns, 'concerns', 'tp-concerns'),
         tile(g.pupils, g.pupils === 1 ? 'pupil' : 'pupils', 'tp-pupils'),
         tile(g.departments.length, g.departments.length === 1 ? 'department' : 'departments', 'tp-departments'),
-        tile(g.awaiting, 'awaiting PT action', 'tp-awaiting'),
-        tile(`${g.escalatedPct}%`, `escalated (whole school ${sig.school.escalatedPct}%)`, 'tp-escalated')),
+        tile(g.awaiting, 'awaiting PT action', 'tp-awaiting')),
       h('div', { class: 'chart-grid' },
         barChart({
           title: 'By department', testid: 'page-departments', rows: g.departments.map((d) => ({ key: d.key, total: d.total })),
