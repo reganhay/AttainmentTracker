@@ -16,12 +16,14 @@ const ROWS = 2000;
 
 let dir;
 let file;
+let dataset;
 
 test.beforeAll(async () => {
   if (!existsSync(resolve('dist/AttainmentDashboard.html'))) throw new Error('Run "npm run build" first.');
   dir = mkdtempSync(join(tmpdir(), 'attainment-perf-'));
   file = join(dir, 'large_FAKE.xlsx');
-  await writeWorkbook(generateDataset({ seed: 5, departments: SHEETS, rowsPerSheet: ROWS, pupils: 1200 }), file);
+  dataset = generateDataset({ seed: 5, departments: SHEETS, rowsPerSheet: ROWS, pupils: 1200 });
+  await writeWorkbook(dataset, file);
 });
 test.afterAll(() => { rmSync(dir, { recursive: true, force: true }); });
 
@@ -35,7 +37,12 @@ test(`${SHEETS} sheets × ${ROWS} rows: loads in under 3 seconds and stays respo
     await page.getByTestId('file-input').setInputFiles(file);
     await expect(page.getByTestId('sheet-table')).toBeVisible();
   });
-  await expect(page.getByTestId('selection-count')).toHaveText(`${SHEETS} of ${SHEETS + 3} sheets included`);
+  // Seven sheets are named after departments; the other three (and the blank template) are ticked by hand.
+  await expect(page.getByTestId('selection-count')).toHaveText(`7 of ${SHEETS + 4} sheets included`);
+  for (const s of dataset.answerKey.departmentSheets.filter((x) => !x.named)) {
+    await page.getByRole('checkbox', { name: `Include sheet ${s.name}`, exact: true }).check();
+  }
+  await expect(page.getByTestId('selection-count')).toHaveText(`${SHEETS} of ${SHEETS + 4} sheets included`);
   await time('check headers', async () => {
     await page.getByTestId('continue').click();
     await page.getByTestId('confirm-all').click();

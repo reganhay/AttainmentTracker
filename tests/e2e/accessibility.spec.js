@@ -48,16 +48,32 @@ test('every screen passes the automated WCAG 2.1 AA checks', async ({ page }) =>
   await page.getByTestId('continue').click();
   await expect(page.getByTestId('header-step')).toBeVisible();
   await expectNoViolations(page, 'headers');
+  await page.getByTestId('confirm-one').click();
+  await page.getByTestId('toggle-columns').click();
+  await expect(page.getByTestId('mapping')).toBeVisible();
+  await expectNoViolations(page, 'headers one at a time, columns open');
+  await page.getByTestId('header-summary-link').click();
   await page.getByTestId('confirm-all').click();
   await expectNoViolations(page, 'headers confirmed');
 
   await page.getByTestId('continue-dashboard').click();
   await expect(page.getByTestId('ready')).toBeVisible();
   await expectNoViolations(page, 'ready');
+  await page.getByTestId('quality-details').locator('summary').click();
+  await expectNoViolations(page, 'ready, data quality open');
 
   await page.getByTestId('open-dashboard').click();
   await expectNoViolations(page, 'overview');
-  for (const tab of ['pupils', 'followup', 'departments']) {
+  await page.getByTestId('signal-rules').locator('summary').click();
+  await expectNoViolations(page, 'overview, signal rules open');
+  await page.getByTestId('open-department').first().click();
+  await expect(page.getByTestId('department-page')).toBeVisible();
+  await page.getByTestId('page-row').first().getByTestId('row-toggle').click();
+  await expectNoViolations(page, 'department page with a row open');
+  await page.getByTestId('page-themes').locator('.bar-row').first().click();
+  await expect(page.getByTestId('theme-page')).toBeVisible();
+  await expectNoViolations(page, 'theme page');
+  for (const tab of ['pupils', 'followup', 'departments', 'datacheck']) {
     await page.getByTestId(`tab-${tab}`).click();
     await expectNoViolations(page, tab);
   }
@@ -92,13 +108,14 @@ test('keyboard: skip link, focus follows each screen, arrow keys on tabs, focus 
   await page.getByTestId('continue').click();
   await expect(page.locator('#headers-heading')).toBeFocused();
   await page.getByTestId('confirm-all').click();
-  await page.getByTestId('continue-dashboard').click();
+  await expect(page.getByTestId('continue-dashboard')).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#ready-heading')).toBeFocused();
   await page.getByTestId('open-dashboard').click();
   await expect(page.locator('#dashboard-heading')).toBeFocused();
 
   // Tabs: only the current tab is in the Tab order; arrow keys, Home and End move between them.
-  await expect(page.getByRole('tab')).toHaveCount(4);
+  await expect(page.getByRole('tab')).toHaveCount(5);
   await expect(page.locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
   await page.getByRole('tab', { name: 'Overview' }).focus();
   await page.keyboard.press('ArrowRight');
@@ -106,11 +123,12 @@ test('keyboard: skip link, focus follows each screen, arrow keys on tabs, focus 
   await expect(page.getByRole('tab', { name: 'Pupils' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('pupil-table')).toBeVisible();
   await page.keyboard.press('End');
-  await expect(page.getByRole('tab', { name: 'Departments & subjects' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Data check' })).toBeFocused();
+  await expect(page.getByTestId('data-check')).toBeVisible();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Overview' })).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('tab', { name: 'Departments & subjects' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Data check' })).toBeFocused();
   await page.keyboard.press('Home');
   await expect(page.getByRole('tab', { name: 'Overview' })).toBeFocused();
 
@@ -128,4 +146,32 @@ test('keyboard: skip link, focus follows each screen, arrow keys on tabs, focus 
   // Filter changes are announced in a live region that stays on the page.
   await page.getByTestId('filter-department').selectOption({ index: 1 });
   await expect(page.getByTestId('announcer')).toContainText('Showing');
+});
+
+test('keyboard: a department page opens with Enter, focus moves to its heading, Escape returns to the department', async ({ page }) => {
+  await page.goto(URL);
+  await page.getByTestId('file-input').setInputFiles(file);
+  await page.getByTestId('continue').click();
+  await page.getByTestId('confirm-all').click();
+  await page.getByTestId('continue-dashboard').click();
+  await page.getByTestId('open-dashboard').click();
+  const open = page.getByTestId('open-department').nth(1);
+  const name = (await open.getAttribute('data-page')).replace('department:', '');
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#page-heading')).toBeFocused();
+  await expect(page.locator('#page-heading')).toHaveText(name);
+  await expect(page.getByTestId('department-page')).toBeVisible();
+  await expect(page.locator('#dash-panel')).toHaveAttribute('aria-label', 'Department');
+  await page.keyboard.press('Escape');
+  await expect(page.locator(`[data-page="department:${name}"]`)).toBeFocused();
+  // The Filter button beside it keeps focus when pressed.
+  await page.keyboard.press('Tab');
+  const toggle = page.getByTestId('filter-department-toggle').nth(1);
+  await expect(toggle).toBeFocused();
+  const id = await toggle.getAttribute('id');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('filter-department')).toHaveValue(name);
+  await expect(page.locator(`#${id}`)).toBeFocused();
+  await expect(page.locator(`#${id}`)).toHaveAttribute('aria-pressed', 'true');
 });

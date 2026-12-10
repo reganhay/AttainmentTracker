@@ -1,8 +1,9 @@
 /**
  * The dashboard (PLAN.md, Stage 4): global filters, privacy toggles and the
- * Overview, Pupils, Follow-up and Departments & subjects tabs, plus the
- * pupil profile that links one pupil's concerns across departments and the
- * teacher page that gathers one teacher's concerns by pupil.
+ * Overview, Pupils, Follow-up, Departments & subjects and Data check tabs,
+ * plus the pupil profile that links one pupil's concerns across departments,
+ * the teacher page that gathers one teacher's concerns by pupil, and the
+ * department and theme pages (src/views/ptViews.js) for the DHT's PT overview.
  *
  * Reading the data works the same way everywhere: one colour per department,
  * chips for values, compact rows that open into the full concern card, and
@@ -17,15 +18,17 @@ import {
   hasFilters, matchingPreset, presetRange, PRIMARY_FILTERS,
 } from '../dashboard/filters.js';
 import {
-  byFieldAndType, countBy, departmentGlance, followUpGroups, followUpRows, headline, PT_ACTION_ORDER, pupilRows, pupilTimeline,
+  byFieldAndType, countBy, followUpGroups, followUpRows, headline, PT_ACTION_ORDER, pupilRows, pupilTimeline,
   searchConcerns, sortPupils, sortRows, TEACHER_ACTION_ORDER, teacherSummary, waitBand, WAIT_BANDS,
 } from '../dashboard/aggregate.js';
 import { concernsAreFixedList, countThemes } from '../dashboard/themes.js';
+import { departmentPage, departmentsAtAGlance, themePage, themesOverview } from './ptViews.js';
+import { dataCheckView } from './dataCheck.js';
 import { displayName, sortName } from '../dashboard/privacy.js';
 import { attachTooltip, barChart } from './charts.js';
 import { PAGE } from './concernTable.js';
 import {
-  chip, chipList, concernActions, concernFields, concernList, concernSource, deptChip, expandAllButton, makeDeptClass, teacherLink,
+  chip, chipList, concernActions, concernFields, concernList, concernSource, deptChip, expandAllButton, makeDeptClass, teacherLink, tile,
 } from './concernList.js';
 import { memoLast } from '../dashboard/memo.js';
 
@@ -34,8 +37,6 @@ const memo = {
   filtered: memoLast(applyFilters),
   options: memoLast(filterOptions),
   headline: memoLast(headline),
-  glance: memoLast(departmentGlance),
-  themes: memoLast(countThemes),
   fixedList: memoLast(concernsAreFixedList),
   pupils: memoLast(pupilRows),
   pupilSort: memoLast(sortPupils),
@@ -58,6 +59,7 @@ export const TABS = [
   { id: 'pupils', label: 'Pupils' },
   { id: 'followup', label: 'Follow-up' },
   { id: 'departments', label: 'Departments & subjects' },
+  { id: 'datacheck', label: 'Data check' },
 ];
 
 /** Dashboard view state (kept in memory with everything else). */
@@ -67,21 +69,14 @@ export const initialDashState = () => ({
   tableSearch: '', tableSort: { key: 'date', dir: 'desc' }, tableLimit: PAGE,
   followLimit: PAGE, followBand: '', followGroup: 'department', followOpen: {},
   profile: null, teacher: null, timelineGroup: 'date', expanded: {},
+  // Department and theme pages, newest last: Back returns to the one underneath.
+  pages: [], deptSort: 'signals', pageLimit: PAGE, pageSort: { key: 'date', dir: 'desc' },
 });
 
 const fmt = (n) => n.toLocaleString('en-GB');
 const plural = (n, one, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 const FOLLOW_GROUP_ROWS = 10;
-const LIMITS = { tableLimit: PAGE, pupilLimit: 100, followLimit: PAGE, followOpen: {} };
-
-/** A headline number; with onClick it takes you to the screen that lists them. */
-function tile(value, label, testid, onClick = null, hint = '') {
-  const inner = [h('span', { class: 'tile-value' }, fmt(value)), h('span', { class: 'tile-label' }, label),
-    onClick && hint ? h('span', { class: 'tile-hint' }, hint) : null];
-  return onClick
-    ? h('button', { type: 'button', id: testid, class: 'tile tile-button', 'data-testid': testid, onclick: onClick }, inner)
-    : h('div', { class: 'tile', 'data-testid': testid }, inner);
-}
+const LIMITS = { tableLimit: PAGE, pupilLimit: 100, followLimit: PAGE, followOpen: {}, pageLimit: PAGE };
 
 // ---- Filters -----------------------------------------------------------------
 
@@ -161,42 +156,8 @@ function privacyBar({ dash, set }) {
 
 // ---- Overview ------------------------------------------------------------------
 
-/** Departments at a glance: a table, so each department's numbers sit side by side. */
-function glanceTable({ rows, dash, set, today, filterBy, deptClass }) {
-  const list = memo.glance(rows, today);
-  const max = Math.max(1, ...list.map((r) => r.concerns));
-  const toFollowUp = (department) => set({ tab: 'followup', filters: { ...dash.filters, department }, followBand: '', ...LIMITS });
-  return h('section', { class: 'chart glance', 'data-testid': 'dept-glance', 'aria-labelledby': 'glance-heading' },
-    h('h3', { id: 'glance-heading', class: 'chart-title' }, 'Departments at a glance'),
-    list.length ? [
-      h('div', { class: 'table-wrap' },
-        h('table', { class: 'data glance-table' },
-          h('caption', { class: 'visually-hidden' }, 'Concerns, pupils and concerns awaiting PT action for each department'),
-          h('thead', {}, h('tr', {},
-            h('th', { scope: 'col' }, 'Department'), h('th', { scope: 'col', class: 'glance-bar-col' }, 'Concerns'),
-            h('th', { scope: 'col', class: 'num' }, 'Pupils'), h('th', { scope: 'col', class: 'num' }, 'Awaiting PT action'),
-            h('th', { scope: 'col', class: 'num' }, 'Oldest waiting'))),
-          h('tbody', {}, list.map((r, i) => {
-            const bar = h('span', { class: 'bar', 'aria-hidden': 'true' });
-            bar.style.width = `${(r.concerns / max) * 100}%`;
-            return h('tr', { 'data-testid': 'glance-row', class: deptClass(r.department) },
-              h('th', { scope: 'row' }, deptChip(r.department, { deptClass, onFilter: (d) => filterBy('department', d), pressed: dash.filters.department === r.department })),
-              h('td', { class: 'glance-bar-col' }, h('span', { class: 'glance-bar' }, h('span', { class: 'bar-track' }, bar), h('span', { class: 'bar-value' }, fmt(r.concerns)))),
-              h('td', { class: 'num' }, fmt(r.pupils)),
-              h('td', { class: 'num' }, r.awaiting
-                ? h('button', {
-                  type: 'button', id: `glance-awaiting-${i}`, class: 'badge badge-awaiting badge-button', title: 'See these in Follow-up',
-                  'aria-label': `${fmt(r.awaiting)} awaiting PT action in ${r.department}: see them in Follow-up`, onclick: () => toFollowUp(r.department),
-                }, fmt(r.awaiting))
-                : '0'),
-              h('td', { class: 'num' }, r.oldestWaitingDays == null ? '' : h('span', { class: `wait-text wait-${waitBand(r.oldestWaitingDays)}` }, plural(r.oldestWaitingDays, 'day'))));
-          })))),
-      h('p', { class: 'muted small' }, 'Select a department to filter the whole dashboard to it (select it again to remove the filter), or a number awaiting PT action to see those concerns.'),
-    ] : h('p', { class: 'muted chart-empty' }, 'No concerns match the filters.'));
-}
-
 function overview(ctx) {
-  const { rows, set, dash, filterBy } = ctx;
+  const { rows, set } = ctx;
   const head = memo.headline(rows);
   const go = (patch) => set({ ...patch, ...LIMITS });
   return [
@@ -205,16 +166,8 @@ function overview(ctx) {
       tile(head.pupils, 'pupils', 'ov-pupils', () => go({ tab: 'pupils', pupilFilter: 'all' }), 'See the pupils →'),
       tile(head.multiDepartmentPupils, 'pupils with concerns in more than one department', 'ov-multi', () => go({ tab: 'pupils', pupilFilter: 'multi' }), 'See these pupils →'),
       tile(head.awaitingPt, 'concerns awaiting PT action', 'ov-awaiting', () => go({ tab: 'followup', followBand: '' }), 'Go to Follow-up →')),
-    h('div', { class: 'chart-grid overview-grid' },
-      glanceTable(ctx),
-      h('div', {},
-        barChart({
-          title: 'Concern themes', testid: 'chart-themes', rows: memo.themes(rows), focusAfter: 'filter-preset',
-          onSelect: (t) => filterBy('theme', t), selected: dash.filters.theme || null,
-          selectHint: 'Select a theme to filter the whole dashboard to it.',
-        }),
-        h('p', { class: 'muted small theme-note', 'data-testid': 'theme-note' },
-          `Themes are found from words in the Attainment Concern column (for example “attend”, “behav”, “results”, “homework”). A concern can mention more than one theme, so the bars can add up to more than ${plural(head.concerns, 'concern')}.`))),
+    departmentsAtAGlance(ctx),
+    themesOverview(ctx),
   ];
 }
 
@@ -231,7 +184,7 @@ function departments(ctx) {
     h('div', { class: 'chart-grid' },
       barChart({ title: byType ? 'Concerns by subject and type' : 'Concerns by subject', testid: 'chart-subjects', stacked: byType, rows: b.subjects, ...pick('subject', 'Select a subject to filter the whole dashboard to it.') }),
       barChart({ title: byType ? 'Concerns by level and type' : 'Concerns by level', testid: 'chart-levels', stacked: byType, rows: b.levels, ...pick('level', 'Select a level to filter the whole dashboard to it.') }),
-      barChart({ title: 'Concerns by teacher', testid: 'chart-teachers', rows: b.teachers, onSelect: onTeacher, selected: null, selectHint: 'Select a teacher to see their concerns, pupil by pupil.' }),
+      barChart({ title: 'Concerns by teacher', testid: 'chart-teachers', rows: b.teachers, onSelect: (t) => (t === 'Not given' ? null : onTeacher(t)), selectHint: 'Select a teacher to see their concerns, pupil by pupil.', dataOf: (t) => ({ 'data-teacher': t }) }),
       barChart({ title: 'Teacher action', testid: 'chart-teacher-action', rows: b.teacherAction, ...pick('teacherAction', 'Select an action to filter the whole dashboard to it.') }),
       barChart({ title: 'PT action', testid: 'chart-pt-action', rows: b.ptAction, ...pick('ptActionLabel', 'Select an action to filter the whole dashboard to it.') }),
     ),
@@ -588,8 +541,16 @@ export function renderDashboard({ model, dash, today, fileName, onChange, onBack
   const set = onChange;
   const filtered = memo.filtered(model.concerns, dash.filters);
   const deptClass = memo.deptClass(model.departments);
+  const page = dash.pages.at(-1) ?? null;
   const ctx = {
-    model, dash, set, today, rows: filtered, filtered, onPrint, deptClass,
+    model, dash, set, today, rows: filtered, filtered, onPrint, deptClass, limits: LIMITS,
+    // A department or theme page: opened on top of the page you're on, or in place of the tab.
+    openPage: (kind, key) => {
+      const onPage = page && !dash.profile && !dash.teacher;
+      if (onPage && page.kind === kind && page.key === key) return;
+      set({ pages: onPage ? [...dash.pages, { kind, key }] : [{ kind, key }], profile: null, teacher: null, pageLimit: PAGE, pageSort: { key: 'date', dir: 'desc' } });
+    },
+    closePage: () => set({ pages: dash.pages.slice(0, -1), pageLimit: PAGE }),
     onPupil: (profile) => set({ profile }),
     onTeacher: (teacher) => set({ teacher, profile: null }),
     // Selecting a value filters the whole dashboard to it; selecting it again removes the filter.
@@ -600,10 +561,11 @@ export function renderDashboard({ model, dash, today, fileName, onChange, onBack
       set({ expanded });
     },
   };
-  const drill = dash.profile ? 'profile' : dash.teacher ? 'teacher' : null;
+  ctx.listOpts = listOpts(ctx);
+  const drill = dash.profile ? 'profile' : dash.teacher ? 'teacher' : page ? page.kind : null;
 
   // Tabs follow the ARIA tabs pattern: one Tab stop, then arrow keys, Home and End.
-  const openTab = (id) => { set({ tab: id, profile: null, teacher: null }); document.getElementById(`tab-${id}`)?.focus(); };
+  const openTab = (id) => { set({ tab: id, profile: null, teacher: null, pages: [] }); document.getElementById(`tab-${id}`)?.focus(); };
   const onTabKey = (e) => {
     const i = TABS.findIndex((t) => t.id === dash.tab);
     const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
@@ -616,12 +578,15 @@ export function renderDashboard({ model, dash, today, fileName, onChange, onBack
       type: 'button', role: 'tab', id: `tab-${t.id}`, 'aria-selected': String(!drill && dash.tab === t.id),
       tabindex: dash.tab === t.id ? '0' : '-1',
       'aria-controls': 'dash-panel', class: `tab${!drill && dash.tab === t.id ? ' current' : ''}`, 'data-testid': `tab-${t.id}`,
-      onclick: () => set({ tab: t.id, profile: null, teacher: null }),
+      onclick: () => set({ tab: t.id, profile: null, teacher: null, pages: [] }),
     }, t.label)));
 
   let content;
   if (drill === 'profile') content = profileView(ctx);
   else if (drill === 'teacher') content = teacherView(ctx);
+  else if (drill === 'department') content = departmentPage(ctx, page.key, { countBy, sortRows });
+  else if (drill === 'theme') content = themePage(ctx, page.key, { sortRows });
+  else if (dash.tab === 'datacheck') content = dataCheckView(ctx);
   else if (dash.tab === 'pupils') content = pupils(ctx);
   else if (dash.tab === 'followup') content = followUp(ctx);
   else if (dash.tab === 'departments') content = departments(ctx);
@@ -635,14 +600,14 @@ export function renderDashboard({ model, dash, today, fileName, onChange, onBack
       privacyBar({ dash, set }),
       h('div', { class: 'dash-links' },
         h('button', { type: 'button', id: 'print-summary', class: 'link', 'data-testid': 'print-summary', onclick: () => onPrint('summary') }, 'Print summary (counts only)…'),
-        h('button', { type: 'button', class: 'link', onclick: onBack }, 'Back to data check'),
+        h('button', { type: 'button', class: 'link', onclick: onBack }, 'Back to Ready screen'),
         h('button', { type: 'button', class: 'link', 'data-testid': 'close-file', onclick: onReset }, 'Close this file'))),
     filterBar(ctx),
     filterStatus(ctx),
     tabs,
     h('div', {
       id: 'dash-panel', role: 'tabpanel', 'aria-labelledby': drill ? null : `tab-${dash.tab}`,
-      'aria-label': drill === 'profile' ? 'Pupil profile' : drill === 'teacher' ? 'Teacher' : null, class: 'dash-panel',
+      'aria-label': { profile: 'Pupil profile', teacher: 'Teacher', department: 'Department', theme: 'Concern theme' }[drill] ?? null, class: 'dash-panel',
     }, content),
   ));
 }

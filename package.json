@@ -1,6 +1,6 @@
 {
   "name": "attainment-tracker-dashboard",
-  "version": "1.0.0-pilot.4",
+  "version": "1.0.0-pilot.5",
   "private": true,
   "description": "Offline, browser-only dashboard for school attainment-log workbooks. Pupil data never leaves the device.",
   "type": "module",

@@ -17,7 +17,7 @@ import { isBlankCell, parseDateCell } from '../../src/ingest/values.js';
 import { validateSheet } from '../../src/ingest/validate.js';
 import { buildModel } from '../../src/model/index.js';
 import { combineSheets } from '../../src/model/concerns.js';
-import { departmentGlance } from '../../src/dashboard/aggregate.js';
+import { groupSignals } from '../../src/dashboard/signals.js';
 import { applyFilters, emptyFilters, filterOptions } from '../../src/dashboard/filters.js';
 import { concernsAreFixedList, countThemes, themesOf } from '../../src/dashboard/themes.js';
 import { summaryReport } from '../../src/print/summary.js';
@@ -99,15 +99,16 @@ describe('concern themes', () => {
   });
 });
 
-describe('departments at a glance', () => {
+describe('departments at a glance (PT signals)', () => {
   it('counts concerns, pupils, awaiting PT action and the oldest wait', () => {
     const rows = combineSheets([
       sheet('Technologies', [raw({ 11: null, 8: d(2026, 11, 1) }), raw({ 0: cn(2), 11: null, 8: d(2026, 11, 20) }), raw()]),
       sheet('Languages', [raw()]),
     ]);
-    expect(departmentGlance(rows, d(2026, 12, 1))).toEqual([
-      { department: 'Technologies', concerns: 3, pupils: 2, awaiting: 2, oldestWaitingDays: 30 },
-      { department: 'Languages', concerns: 1, pupils: 1, awaiting: 0, oldestWaitingDays: null },
+    const { groups } = groupSignals(rows, (c) => [c.department], { today: d(2026, 12, 1), order: ['Technologies', 'Languages'] });
+    expect(groups.map((g) => ({ department: g.key, concerns: g.concerns, pupils: g.pupils, awaiting: g.awaiting, oldestWaitingDays: g.oldestDays, bands: g.bands }))).toEqual([
+      { department: 'Technologies', concerns: 3, pupils: 2, awaiting: 2, oldestWaitingDays: 30, bands: { old: 1, mid: 0, new: 1, nodate: 0 } },
+      { department: 'Languages', concerns: 1, pupils: 1, awaiting: 0, oldestWaitingDays: null, bands: { old: 0, mid: 0, new: 0, nodate: 0 } },
     ]);
   });
 });

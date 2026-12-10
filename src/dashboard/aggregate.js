@@ -178,31 +178,6 @@ export function sortRows(rows, key, dir = 'asc') {
 }
 
 /**
- * One row per department for "Departments at a glance": concerns, pupils,
- * concerns awaiting PT action, and how long the oldest of those has waited.
- * Departments keep the order they first appear in (sheet order).
- * @returns {{ department: string, concerns: number, pupils: number, awaiting: number, oldestWaitingDays: number|null }[]}
- */
-export function departmentGlance(concerns, today) {
-  const t = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
-  const rows = new Map();
-  for (const c of concerns) {
-    let r = rows.get(c.department);
-    if (!r) { r = { department: c.department, concerns: 0, pupils: new Set(), awaiting: 0, oldest: null }; rows.set(c.department, r); }
-    r.concerns++;
-    if (c.candidateNumber) r.pupils.add(c.candidateNumber);
-    if (c.awaitingPt) {
-      r.awaiting++;
-      if (c.date && (r.oldest == null || c.date.getTime() < r.oldest)) r.oldest = c.date.getTime();
-    }
-  }
-  return [...rows.values()].map((r) => ({
-    department: r.department, concerns: r.concerns, pupils: r.pupils.size, awaiting: r.awaiting,
-    oldestWaitingDays: r.oldest == null ? null : Math.max(0, Math.round((t - r.oldest) / DAY)),
-  }));
-}
-
-/**
  * How long a concern has waited for PT action, in bands (most urgent first).
  * Under 2 weeks, 2 to 4 weeks, 4 weeks or more; undated concerns can't be placed.
  */

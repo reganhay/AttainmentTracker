@@ -71,8 +71,22 @@ describe('sheet summaries', () => {
     expect(findHeaderRow(grid)).toBe(3);
     expect(summariseSheet({ name: 'Technologies', data: grid })).toEqual({
       name: 'Technologies', hidden: false, title: 'Technologies Attainment Log (FAKE DATA)',
-      isDepartment: true, headerRow: 4, matchedColumns: 13, nonBlankRows: 4, dataRows: 2, // the template row is not counted
+      isDepartment: true, department: 'Technologies', looksLikeLog: true,
+      headerRow: 4, matchedColumns: 13, nonBlankRows: 4, dataRows: 2, // the template row is not counted
     });
+  });
+
+  it('only a department name makes a sheet a department, not its header row', () => {
+    // A template or copy has the log header row, but is not named after a department.
+    for (const name of ['Template', 'Copy of Science', 'Science (2)', 'English']) {
+      expect(summariseSheet({ name, data: grid })).toMatchObject({ isDepartment: false, looksLikeLog: true, headerRow: 4 });
+    }
+    // A department sheet whose header row isn't found is still a department (the header step asks for the row).
+    expect(summariseSheet({ name: 'Maths', data: [['Title']] })).toMatchObject({ isDepartment: true, looksLikeLog: false, headerRow: null });
+    const list = listSheets([{ name: 'Template', data: grid }, { name: 'Sciences', data: grid }]);
+    expect(list.map((s) => [s.name, s.included])).toEqual([['Template', false], ['Sciences', true]]);
+    // ...but it can still be ticked by hand.
+    expect(includedSheets(setIncluded(list, 'Template', true)).map((s) => s.name)).toEqual(['Template', 'Sciences']);
   });
 
   it('treats sheets without a header row as non-department', () => {
@@ -181,6 +195,8 @@ describe('loadWorkbook', () => {
       expect(s.dataRows).toBe(exp.rowCount);
     }
     for (const name of key.otherSheets) expect(list.find((x) => x.name === name)).toMatchObject({ isDepartment: false, included: false });
+    // The blank template has the full header row, but is not ticked.
+    expect(list.find((x) => x.name === 'Template')).toMatchObject({ looksLikeLog: true, isDepartment: false, included: false });
     expect(list.filter((s) => s.hidden).map((s) => s.name)).toEqual(key.hiddenSheets);
     expect(key.hiddenSheets).toEqual(['Lookups']);
   });

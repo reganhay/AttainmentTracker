@@ -355,16 +355,8 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible, summary
   h2, h3 { break-after: avoid; }
 }
 
-/* ---- Overview: departments at a glance and concern themes ---- */
+/* ---- Overview ---- */
 .chart-title { font-size: 1rem; font-weight: 600; margin: 0 0 0.6rem; }
-.glance-table th, .glance-table td { vertical-align: middle; }
-.glance-bar-col { width: 45%; }
-.glance-bar { display: grid; grid-template-columns: 1fr 3rem; align-items: center; gap: 0.5rem; }
-.glance-bar .bar { height: 14px; }
-.glance-bar .bar-value { text-align: right; }
-.theme-note { margin: -0.75rem 0 1.25rem; }
-@media print { .glance .bar, .glance .badge { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
-.glance-table th button.link { text-align: left; }
 
 /* ---- Reading the data across the dashboard (1.0.0-pilot.4) ----
    The same language as the pupil profile everywhere: department colours,
@@ -407,8 +399,6 @@ td .chip:not(:has(.chip-count)) { padding-right: 0.55rem; }
 button.bar-row.selected { background: #eef3fa; box-shadow: inset 3px 0 var(--accent); }
 button.bar-row.selected .bar-label { font-weight: 700; }
 
-/* Departments at a glance: bars in each department's colour. */
-.glance-table .bar { background: var(--dept, var(--series-1)); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .badge-button { border: none; font: inherit; font-size: 0.75rem; cursor: pointer; text-decoration: underline; }
 
 /* How long a concern has waited for PT action. */
@@ -478,3 +468,121 @@ table.clist.fixed td { overflow-wrap: anywhere; }
 table.clist.fixed .crow-note { max-width: 100%; }
 /* Column headings shown once for a run of lists; still read by screen readers. */
 thead.visually-hidden-head th { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- 1.0.0-pilot.5: simpler loading steps and the DHT's PT overview ---- */
+button.big { font-size: 1.05rem; font-weight: 600; padding: 0.7rem 1.4rem; border-radius: 6px; border-width: 2px; }
+button.huge { font-size: 1.25rem; font-weight: 700; padding: 0.9rem 2.4rem; border-radius: 8px; border-width: 2px; }
+button:disabled { opacity: 0.55; cursor: default; }
+
+/* Header-row step. */
+.big-actions { margin: 1rem 0 1.25rem; padding: 1rem 1.25rem; border: 2px solid #c9d8ec; border-radius: 8px; background: #f3f7fc; }
+.big-actions.done { border-color: #9ccc9f; background: #f0f8f0; }
+.big-actions-lead { font-size: 1.1rem; font-weight: 600; margin: 0 0 0.75rem; }
+.big-actions.done .big-actions-lead { margin: 0; color: #1e6b23; }
+.big-buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.5rem; }
+table.header-summary { max-width: 44rem; }
+.status-done { color: #1e6b23; font-weight: 600; }
+.status-check { color: #8a1c1c; font-weight: 600; }
+.status-suggested { color: var(--muted); }
+.confirm-row { margin-top: 0.75rem; }
+.advanced { margin-top: 1rem; border-top: 1px solid #e2e6ec; padding-top: 0.75rem; }
+button.disclosure { text-decoration: none; font-weight: 600; }
+button.disclosure:hover { text-decoration: underline; }
+.columns-panel { margin-top: 0.5rem; max-width: 40rem; }
+
+/* Ready screen. */
+.open-dashboard-row { margin: 0.5rem 0 1rem; }
+.quality-details { margin-top: 1.5rem; border-top: 1px solid #e2e6ec; padding-top: 0.75rem; }
+.quality-details summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.quality-details ul { margin-top: 0.5rem; }
+
+/* Overview sections: Departments at a glance and Concern themes. */
+.pt-section { margin: 0 0 1.75rem; background: var(--surface); padding: 1rem 1.25rem 1.1rem; border-radius: 8px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.pt-section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; }
+.pt-section-head h3 { margin: 0; font-size: 1.35rem; }
+.pt-lead { margin: 0.4rem 0 0.9rem; color: var(--muted); }
+.filter.inline { flex-direction: row; align-items: center; gap: 0.4rem; }
+.filter-toggle { font-size: 0.8rem; font-weight: 600; padding: 0.15rem 0.6rem; border-radius: 999px; background: #fff; color: var(--accent); border: 1px solid var(--accent); white-space: nowrap; }
+.filter-toggle.pressed { background: var(--accent); color: #fff; }
+.filter-toggle:focus-visible, .dept-open:focus-visible, .theme-open:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.dept-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); gap: 1rem; }
+.dept-card { border: 1px solid #d5dbe3; border-top: 6px solid var(--dept); border-radius: 8px; padding: 0.7rem 0.9rem 0.8rem; background: var(--surface); display: flex; flex-direction: column; gap: 0.5rem; }
+.dept-card.flagged { border-color: #c9b8b8; border-top-color: var(--dept); }
+.dept-card-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.dept-card-head h4 { margin: 0; font-size: 1.15rem; }
+button.dept-open, button.theme-open { color: var(--dept, var(--accent)); font-weight: 700; text-align: left; text-decoration: none; }
+button.dept-open:hover, button.theme-open:hover { text-decoration: underline; }
+button.theme-open { color: var(--accent); }
+.flags { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.875rem; }
+.flag { display: flex; gap: 0.4rem; align-items: baseline; font-weight: 600; color: #8a1c1c; }
+.flag-icon { font-size: 0.95rem; }
+.flag-none { color: #1e6b23; }
+.dept-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 1rem; margin: 0; }
+.metric dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; margin-bottom: 0.15rem; }
+.metric dd { margin: 0; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; }
+.metric-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.5rem; }
+.metric-value { font-size: 1.4rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+button.metric-value { color: var(--accent); }
+.metric-sub { color: var(--muted); font-size: 0.8rem; }
+.trend { font-size: 0.8rem; color: var(--ink-2); }
+.trend-mark { font-size: 0.7rem; }
+
+/* Wait-band bar (status colours; the counts are always written beside it). */
+.waitbar { display: flex; gap: 2px; height: 12px; border-radius: 4px; overflow: hidden; background: #f0f2f5; max-width: 16rem; }
+.wb { display: block; min-width: 4px; }
+.wb-old { background: #b3261e; }
+.wb-mid { background: #d08a00; }
+.wb-new { background: #2e7d32; }
+.wb-nodate { background: #8a8f98; }
+.wb-words { display: flex; flex-wrap: wrap; gap: 0.1rem 0.6rem; font-size: 0.78rem; color: var(--text); }
+.wb-text { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+.wb-text-old { font-weight: 700; }
+.wb-key { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; }
+
+/* Sparkline: concerns per week on one scale for every department. */
+.spark { display: inline-flex; align-items: flex-end; gap: 2px; height: 1.6rem; width: 5.5rem; border-bottom: 1px solid var(--axis); }
+.spark-col { flex: 1; background: #b9cde6; border-radius: 2px 2px 0 0; }
+.spark-col.recent { background: var(--series-1); }
+
+.mini-themes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.mini-themes li { display: grid; grid-template-columns: minmax(0, 1fr) 3rem 2.4rem; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
+.mini-theme-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-bar { display: block; height: 8px; background: #f0f2f5; border-radius: 0 3px 3px 0; }
+.mini-bar span { display: block; height: 100%; background: var(--dept, var(--series-1)); border-radius: 0 3px 3px 0; }
+.mini-theme-pct { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Concern themes on the Overview. */
+.theme-rows { list-style: none; margin: 0; padding: 0; }
+.theme-row { display: grid; grid-template-columns: minmax(9rem, 14rem) minmax(10rem, 1.2fr) minmax(0, 2fr) auto; align-items: center; gap: 0.4rem 1rem; padding: 0.55rem 0.4rem; border-bottom: 1px solid #edf0f4; }
+.theme-row:last-child { border-bottom: none; }
+.theme-row.selected { background: #eef3fa; box-shadow: inset 3px 0 var(--accent); }
+.theme-bar { display: grid; grid-template-columns: 1fr 2.5rem; align-items: center; gap: 0.4rem; }
+.theme-bar .bar { height: 16px; }
+.theme-share { grid-column: 1 / -1; font-size: 0.78rem; color: var(--muted); }
+.theme-detail { display: flex; flex-direction: column; gap: 0.25rem; }
+.theme-depts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+.theme-depts .chip { font-size: 0.75rem; padding: 0.05rem 0.25rem 0.05rem 0.5rem; }
+@media (max-width: 900px) { .theme-row { grid-template-columns: 1fr auto; } .theme-bar, .theme-detail { grid-column: 1 / -1; } }
+.how ul { margin: 0.4rem 0; padding-left: 1.2rem; }
+.how li { margin: 0.2rem 0; }
+
+/* Department and theme pages. */
+.pt-page .card-head h2 { color: var(--dept, var(--text)); }
+.pt-page .flags { margin: 0.25rem 0 0.5rem; font-size: 0.95rem; }
+.esc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.9rem; }
+.esc-value { font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.share-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.share-list li { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr 3rem auto; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+.share-list .bar { background: var(--dept); height: 14px; }
+
+/* Data check tab. */
+.dc-sheets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 0 1.25rem; }
+.data-check .report h4 { font-size: 1rem; }
+
+@media (max-width: 700px) { .dept-metrics { grid-template-columns: 1fr; } }
+@media print {
+  .filter-toggle, .dept-sort { display: none !important; }
+  .waitbar, .wb, .wb-key, .spark-col, .mini-bar span, .dept-card, .share-list .bar, .theme-bar .bar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+.theme-note { margin-top: 0.75rem; }

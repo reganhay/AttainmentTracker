@@ -27,7 +27,7 @@ export const APP_VERSION = __APP_VERSION__;
  */
 const initialState = () => ({
   step: 'load', busy: false, error: null, workbook: null, sheets: [],
-  configs: {}, current: null, showNames: false, previewRows: {},
+  configs: {}, current: null, headerMode: 'summary', showColumns: false, showNames: false, previewRows: {},
   profileError: null, profileNotes: [], saveMessage: null, model: null,
   dash: initialDashState(), today: new Date(),
 });
@@ -70,7 +70,7 @@ const firstUnconfirmed = (sheets, configs) => {
 
 function goToHeaders() {
   const configs = ensureConfigs(state.sheets, state.configs);
-  setState({ step: 'headers', configs, current: firstUnconfirmed(state.sheets, configs), saveMessage: null });
+  setState({ step: 'headers', headerMode: 'summary', configs, current: firstUnconfirmed(state.sheets, configs), saveMessage: null });
 }
 
 async function loadProfileFile(file) {
@@ -91,7 +91,9 @@ function updateConfig(name, fn) {
 
 function confirmSheet(name) {
   const configs = { ...state.configs, [name]: { ...state.configs[name], confirmed: true } };
-  setState({ configs, current: firstUnconfirmed(state.sheets, configs) ?? name });
+  const allDone = includedSheets(state.sheets).every((s) => configs[s.name]?.confirmed);
+  // Once every sheet is confirmed, go back to the summary, where Continue is.
+  setState({ configs, current: firstUnconfirmed(state.sheets, configs) ?? name, headerMode: allDone ? 'summary' : state.headerMode });
 }
 
 function confirmAllSuggested() {
@@ -120,7 +122,10 @@ function goToReady() {
     return { name: s.name, data: data[s.name] ?? [], headerIndex: c.headerIndex, mapping: c.mapping };
   });
   const today = new Date();
-  setState({ step: 'ready', today, model: buildModel(sheets, { today }), dash: initialDashState() });
+  const model = buildModel(sheets, { today });
+  // Each sheet's data check (counts and row numbers only), for the dashboard's Data check tab.
+  model.checks = sheets.map((s) => ({ name: s.name, headerRow: s.headerIndex + 1, report: validateSheet(s.data, s.headerIndex, s.mapping) }));
+  setState({ step: 'ready', today, model, dash: initialDashState() });
 }
 
 function render() {
@@ -144,11 +149,15 @@ function render() {
       configs: state.configs,
       dataByName: data,
       current: state.current,
+      mode: state.headerMode,
+      showColumns: state.showColumns,
       showNames: state.showNames,
       previewRows: state.previewRows,
       notes: state.profileNotes,
       saveMessage: state.saveMessage,
       onSelectSheet: (name) => setState({ current: name }),
+      onMode: (headerMode, name) => setState({ headerMode, current: name ?? firstUnconfirmed(state.sheets, state.configs) ?? state.current }),
+      onToggleColumns: (showColumns) => setState({ showColumns }),
       onHeaderRow: (name, r) => updateConfig(name, (c) => ({ ...withHeaderRow(c, data[name], r), fromProfile: false })),
       onMapping: (name, key, idx) => updateConfig(name, (c) => withMapping(c, key, idx)),
       onConfirm: confirmSheet,
@@ -212,7 +221,7 @@ function printDate() {
 // ---- Keyboard focus and screen-reader announcements (Stage 5) ----------------
 
 const HEADINGS = { load: 'load-heading', sheets: 'sheets-heading', headers: 'headers-heading', ready: 'ready-heading', dashboard: 'dashboard-heading' };
-let shown = { step: 'load', profile: null, teacher: null, teacherState: null, tab: 'overview' };
+let shown = { step: 'load', profile: null, teacher: null, teacherState: null, page: null, depth: 0, tab: 'overview' };
 
 function focusById(id) {
   const el = id && document.getElementById(id);
@@ -221,12 +230,21 @@ function focusById(id) {
   return document.activeElement === el;
 }
 
+/** Focus the button that opened something, found again by a data attribute; false if it has gone. */
+function focusOpener(attr, value) {
+  const el = value != null && document.querySelector(`#dash-panel [data-${attr}="${CSS.escape(value)}"]`);
+  if (!el) return false;
+  el.focus();
+  return document.activeElement === el;
+}
+
 /**
  * Where focus goes after a render:
  * - a new screen: its heading, so a screen reader reads where you are;
- * - a pupil profile or teacher page opened: its heading; closed: the link that opened it;
- * - otherwise the element that had focus (found again by id), or the element
- *   it names in data-focus-after when it has gone or been disabled.
+ * - a pupil profile, teacher page, department page or theme page opened: its heading;
+ *   closed: the button that opened it (or the heading of the page underneath, or the tab);
+ * - otherwise the element that had focus (found again by id), or the first
+ *   element named in its data-focus-after that can take focus.
  */
 function restoreFocus({ focusedId, focusAfter, caret }) {
   const before = shown;
@@ -235,20 +253,28 @@ function restoreFocus({ focusedId, focusAfter, caret }) {
   const teacher = onDash && !profile ? state.dash.teacher : null;
   // teacherState is the teacher page underneath a profile too, so returning to it from a profile isn't "opening" it.
   const teacherState = onDash ? state.dash.teacher : null;
-  shown = { step: state.step, profile, teacher, teacherState, tab: state.dash.tab };
+  const top = onDash ? state.dash.pages.at(-1) : null;
+  const page = top ? `${top.kind}:${top.key}` : null;
+  const depth = onDash ? state.dash.pages.length : 0;
+  shown = { step: state.step, profile, teacher, teacherState, page, depth, tab: state.dash.tab };
+  const underneath = () => (teacher ? focusById('teacher-heading') : page ? focusById('page-heading') : false) || focusById(`tab-${state.dash.tab}`);
+
   if (before.step !== state.step) { focusById(HEADINGS[state.step]); return; }
+  // A dashboard tab chosen from a page or profile keeps focus on the tab.
+  if (onDash && focusedId?.startsWith('tab-') && document.getElementById(focusedId)?.getAttribute('role') === 'tab' && focusById(focusedId)) return;
   if (profile && profile !== before.profile) { focusById('profile-heading'); return; }
   if (teacher && teacher !== before.teacherState) { focusById('teacher-heading'); return; }
+  if (!profile && !teacher && page && page !== before.page && depth >= before.depth) { focusById('page-heading'); return; }
   if (!profile && before.profile) {
-    const link = document.querySelector(`#dash-panel [data-cn="${CSS.escape(before.profile)}"]`);
-    if (link) { link.focus(); return; }
-    if (!focusById(teacher ? 'teacher-heading' : `tab-${state.dash.tab}`)) focusById(`tab-${state.dash.tab}`);
+    if (!focusOpener('cn', before.profile)) underneath();
     return;
   }
   if (!teacher && before.teacher) {
-    const link = document.querySelector(`#dash-panel [data-teacher="${CSS.escape(before.teacher)}"]`);
-    if (link) { link.focus(); return; }
-    focusById(`tab-${state.dash.tab}`);
+    if (!focusOpener('teacher', before.teacher)) underneath();
+    return;
+  }
+  if (depth < before.depth) {
+    if (!focusOpener('page', before.page)) underneath();
     return;
   }
   if (focusById(focusedId)) {
@@ -256,7 +282,8 @@ function restoreFocus({ focusedId, focusAfter, caret }) {
     if (caret && typeof el.setSelectionRange === 'function') el.setSelectionRange(...caret);
     return;
   }
-  focusById(focusAfter);
+  // data-focus-after can name several ids: the first that can take focus wins.
+  for (const id of (focusAfter ?? '').split(' ').filter(Boolean)) if (focusById(id)) return;
 }
 
 /**

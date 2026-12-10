@@ -25,19 +25,26 @@ and everything is cleared when you close the window.
 
 1. Double-click `AttainmentDashboard.html`. It opens in your browser.
 2. Choose the attainment-log workbook (`.xlsx`), or drag it onto the page.
-3. **Choose sheets.** Department sheets are ticked for you; instructions and lookup lists are left out.
-   Untick any department you don't need, or use **Only my department**.
-4. **Check header rows.** For each sheet, the row with the column headings is highlighted. If it's wrong,
-   click the right row. Read the **data check** for problems such as missing candidate numbers or dates.
-   Names are hidden here unless you tick *Show names*. Choose **Confirm** (or **Confirm all suggested rows**).
+3. **Choose sheets.** Only the seven department sheets are ticked for you: **Health & Wellbeing, Expressive Arts,
+   Humanities, Languages, Technologies, Science and Maths** (small differences such as *Sciences*, *Mathematics* or
+   *Health and Wellbeing* are recognised). Every other sheet, such as instructions, lookup lists, templates or copies, is
+   left unticked; tick one if you want it included. Untick any department you don't need, or use **Only my department**.
+4. **Confirm header rows.** The header row is the row with the column headings (Candidate Number, Known As, Surname, …).
+   The dashboard finds it on each sheet. Choose one of the two big buttons:
+   - **Confirm all suggested rows**: the quickest way, and the suggestions are usually right.
+   - **Confirm one at a time**: see the first rows of each sheet with the header row highlighted. If it's wrong, click
+     the right row, then **Confirm**. Names are hidden in this preview unless you tick *Show names*.
+
+   You don't normally need to change anything else. *Advanced: check columns* (under the preview) lets you match a
+   column by hand if a heading has been changed in the workbook. Then choose **Continue**.
 5. *Optional:* **Save settings profile**. Next time, use **Load settings profile…** on the sheet screen to
    do steps 3–4 in one go. The settings file holds sheet names, row numbers and column letters only: no pupil data.
-6. The **Ready** screen shows how many pupils and concerns were found. Only rows with a **candidate number** are
-   counted: rows prepared in advance for teachers (names showing `#N/A`, empty drop-downs) are skipped. A row with
-   something entered but no candidate number isn't counted either; it's listed so you can add the number. You'll also
-   see any **data-quality** problems
-   (for example, one candidate number with two different names), with sheet and row numbers so you can fix
-   them in the workbook. Choose **Open dashboard**.
+6. The **Ready** screen shows four numbers: pupils, pupils with concerns in more than one department, pupils in three or
+   more departments, and concerns awaiting PT action. Choose **Open dashboard**. Only rows with a **candidate number**
+   are counted: rows prepared in advance for teachers (names showing `#N/A`, empty drop-downs) are skipped.
+   **Data quality** is folded away under the button: open it to read anything to fix in the workbook (for example,
+   one candidate number with two different names), with sheet and row numbers. The same list is on the dashboard's
+   **Data check** tab.
 
 ## Using the dashboard
 
@@ -45,16 +52,44 @@ and everything is cleared when you close the window.
 **More filters** for a custom date range, level, concern theme, previous concern, teacher action and PT action.
 Each filter in use is shown as a chip under the filters: select its **×** to remove it, or use *Clear filters*.
 
-**Select anything to filter.** A bar in a chart, a department (in *Departments at a glance*, a pupil's row or a
-concern row) filters the whole dashboard to it. Select it again to remove the filter. Each department has the
+**Open or filter.** On the Overview, select a **department's or theme's name** to open its own page. The **Filter**
+button beside it narrows the whole dashboard to it instead (select it again to remove the filter). Elsewhere, a bar in
+a chart or a department chip (in a pupil's row or a concern row) filters the whole dashboard. Each department has the
 same colour on every screen. Select a **teacher's name** anywhere to open their page.
 
 | Tab | What it shows |
 |---|---|
-| **Overview** | Total concerns, pupils, pupils in more than one department, concerns awaiting PT action: select a number to see the list behind it. **Departments at a glance**: concerns, pupils, concerns awaiting PT action and the longest wait for each department (select a number awaiting PT action to see those concerns in Follow-up). **Concern themes**: the Attainment Concern column grouped by its wording into attendance, behaviour, results & assessments, effort & engagement, coping with the course, other and not given. A concern can mention more than one theme. |
+| **Overview** | Total concerns, pupils, pupils in more than one department, concerns awaiting PT action: select a number to see the list behind it. **Departments at a glance**: a card for each department showing the signals that a PT may need support (see below). **Concern themes**: the Attendance, Behaviour, Results & assessments, Effort & engagement, Coping with the course, Other and Not given themes, each with its number of concerns, its share, the change over the last 4 weeks, and the departments it is most in. A concern can mention more than one theme. |
 | **Pupils** | Every pupil with concerns, most first. Select a column heading to sort, for example by awaiting PT or latest concern. Search by name or candidate number. Show only pupils in several departments, with repeat concerns, or awaiting PT action. Select a pupil to open their **profile**. |
 | **Follow-up** | Concerns with no PT action yet, grouped by department, the longest wait first. The coloured boxes count concerns waiting **4 weeks or more**, **2 to 4 weeks** and **under 2 weeks**; select one to show only those. *Group by: None* gives one list, oldest first. |
 | **Departments & subjects** | Breakdowns by subject, level, teacher and action, and every concern that matches your filters, searchable and sortable. |
+| **Data check** | What was read from each sheet and anything to fix in the workbook: missing candidate numbers, unreadable dates, one candidate number with different names, duplicate rows, template rows skipped. Each is given by sheet and row number. The filters don't change it. |
+
+### Which departments need support?
+
+Each card in **Departments at a glance** shows:
+
+- **Awaiting PT action**: concerns with no PT action yet, split into waiting **4 weeks or more**, **2 to 4 weeks** and
+  **under 2 weeks**, and the longest wait. Select the number to see those concerns in Follow-up.
+- **Concerns**: how many, how many pupils, and where the department comes compared with the others. The small columns
+  show the last 8 weeks, a week each, on the same scale for every department; the text gives the last 4 weeks against
+  the 4 weeks before. (The workbook has no class sizes or staff numbers, so departments are compared with each other.)
+- **Escalated**: the share of concerns *Referred to Guidance* (teacher action) or marked *All supports exhausted*
+  (PT action), against the whole school, and the number of **repeat concerns** (marked *Previous Concern*, or another
+  concern about the same pupil in the same subject).
+- **Main themes**: which concern themes make up most of the department's concerns.
+
+A **⚑** marks anything that stands out: concerns waiting 4 weeks or more; many more concerns than most departments;
+concerns rising sharply; or far more escalation than the whole school. *How the ⚑ signals are worked out* (under the
+cards) gives the exact rules. Cards with the most signals come first; use **Order** to sort by longest wait, most
+concerns or sheet order. Everything follows the filters at the top, so you can look at, say, the last 30 days.
+
+A **department page** (select the department's name) shows its headline numbers, the follow-up backlog by wait (select
+a box to see those concerns in Follow-up), concerns per week, its teachers, subjects, levels and themes, escalation,
+then every concern as a list you can open. Select a teacher to open their page, or a theme to open the theme's page.
+A **theme page** shows the theme across departments (in numbers, and as a share of each department's own concerns),
+its backlog, concerns per week and every concern. Pages follow your filters, apart from a filter for that department
+or theme. **Back** (or Escape) returns you to where you were.
 
 Lists of concerns show **one line per concern**, with the start of the teacher's note. **Select a row** (or its ▸)
 to open the full concern: department, subject, level, teacher, and the teacher's and PT's actions and notes in
@@ -109,7 +144,8 @@ Choose **Close this file**, or close the browser window. Either clears everythin
 | Temporary file Excel makes (`~$…`) | You chose Excel's lock file. Choose the workbook itself. |
 | Open in Excel, moved or renamed | Close the workbook in Excel (or find it again if it moved), then try again. |
 | Old-style `.xls` or CSV | Open it in Excel and **Save As** an Excel Workbook (`.xlsx`). |
-| A sheet's header row isn't found | Click the row with the column headings in the preview, and set any missing columns in the drop-downs. |
+| A sheet's header row isn't found | Choose **Confirm one at a time**, click the row with the column headings in the preview, and if needed set any missing columns under *Advanced: check columns*. |
+| A department isn't ticked | Its sheet name isn't one of the seven departments (perhaps it has been renamed). Tick it by hand. |
 | No footer or page numbers on printouts | Update Edge or Chrome (version 131 or later). |
 | "Something went wrong" | Reload the page and open the workbook again. Nothing has been saved or sent. If it keeps happening, tell Regan Hay (PT Equity) what you were doing (don't send the workbook or screenshots of pupil data). |
 

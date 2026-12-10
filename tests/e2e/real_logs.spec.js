@@ -31,14 +31,17 @@ test('template rows are skipped and typed concerns are grouped into themes', asy
   const first = ds.answerKey.departmentSheets[0];
   await expect(page.getByTestId('sheet-table')).toContainText(String(first.rowCount));
   await page.getByTestId('continue').click();
-  await expect(page.getByTestId('header-step')).toContainText('400 unused template rows skipped');
-  await expect(page.getByTestId('header-step')).toContainText('Attainment Concern is typed in');
   await page.getByTestId('confirm-all').click();
   await page.getByTestId('continue-dashboard').click();
   await expect(page.getByTestId('ready-summary')).toContainText(`${ds.answerKey.concernCount} concern rows`);
   await expect(page.getByTestId('flag-template')).toContainText('1200 unused template rows skipped');
   await expect(page.getByTestId('tile-awaiting')).toContainText(String(ds.answerKey.awaitingPt));
   await page.getByTestId('open-dashboard').click();
+  // The per-sheet data check is a dashboard tab.
+  await page.getByTestId('tab-datacheck').click();
+  await expect(page.getByTestId('data-check')).toContainText('400 unused template rows skipped');
+  await expect(page.getByTestId('data-check')).toContainText('Attainment Concern is typed in');
+  await page.getByTestId('tab-overview').click();
 
   await expect(page.getByTestId('ov-concerns')).toContainText(String(ds.answerKey.concernCount));
   await expect(page.getByTestId('glance-row')).toHaveCount(3);
@@ -46,12 +49,12 @@ test('template rows are skipped and typed concerns are grouped into themes', asy
   await expect(themes).toContainText('Attendance');
   await expect(themes).toContainText('Not given');
   const notGiven = ds.concerns.filter((c) => !c.concern).length;
-  await expect(themes.locator('.bar-row', { hasText: 'Not given' })).toContainText(String(notGiven));
+  await expect(themes.locator('[data-testid="theme-row"][data-theme="Not given"] .bar-value')).toHaveText(String(notGiven));
   const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 
   // Selecting a theme filters the dashboard; the filter lists themes, not every typed entry.
-  await themes.getByRole('button', { name: /^Attendance \d/ }).click();
+  await themes.locator('[data-testid="theme-row"][data-theme="Attendance"]').getByTestId('filter-theme-toggle').click();
   await expect(page.getByTestId('filter-chips')).toContainText('Concern theme: Attendance');
   await page.getByTestId('more-filters').click();
   await expect(page.getByTestId('filter-theme')).toHaveValue('Attendance');

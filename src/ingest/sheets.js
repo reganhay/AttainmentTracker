@@ -4,6 +4,7 @@
  */
 import { HEADER_SEARCH_ROWS, isDepartmentHeaderRow, matchHeaderRow } from './columns.js';
 import { isBlankCell, normaliseCandidateNumber } from './values.js';
+import { matchDepartment } from './departments.js';
 
 const isBlank = isBlankCell;
 export const isBlankRow = (row) => !row || row.every(isBlank);
@@ -52,25 +53,30 @@ export function findHeaderRow(data, maxRows = HEADER_SEARCH_ROWS) {
 
 /**
  * Summarise one sheet for the sheet picker.
+ * - isDepartment: the sheet is named after one of the departments (see departments.js);
+ * - looksLikeLog: it has the attainment-log header row (a template or a copy can too).
  * @param {{ name: string, data: unknown[][], hidden?: boolean }} sheet
  */
 export function summariseSheet({ name, data, hidden = false }) {
   const rows = data ?? [];
   const headerIndex = findHeaderRow(rows);
-  const isDepartment = headerIndex >= 0;
+  const looksLikeLog = headerIndex >= 0;
+  const department = matchDepartment(name);
   const nonBlankRows = rows.filter((r) => !isBlankRow(r)).length;
   // Concern rows only: blank and template rows (nothing entered yet) are not counted.
-  const mapping = isDepartment ? matchHeaderRow(rows[headerIndex]).matched : null;
-  const dataRows = isDepartment
+  const mapping = looksLikeLog ? matchHeaderRow(rows[headerIndex]).matched : null;
+  const dataRows = looksLikeLog
     ? rows.slice(headerIndex + 1).filter((r) => rowKind(r, mapping) === 'concern').length
     : null;
   return {
     name,
     hidden: Boolean(hidden),
     title: sheetTitle(rows),
-    isDepartment,
-    headerRow: isDepartment ? headerIndex + 1 : null, // 1-based, as Excel shows it
-    matchedColumns: isDepartment ? matchHeaderRow(rows[headerIndex]).count : 0,
+    isDepartment: department != null,
+    department,
+    looksLikeLog,
+    headerRow: looksLikeLog ? headerIndex + 1 : null, // 1-based, as Excel shows it
+    matchedColumns: looksLikeLog ? matchHeaderRow(rows[headerIndex]).count : 0,
     nonBlankRows,
     dataRows,
   };
@@ -78,7 +84,7 @@ export function summariseSheet({ name, data, hidden = false }) {
 
 /**
  * Summarise every sheet and choose the default selection:
- * department sheets are included, everything else is excluded.
+ * sheets named after a department are included, everything else is excluded.
  */
 export function listSheets(sheets) {
   return sheets.map((s) => {

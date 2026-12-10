@@ -212,3 +212,12 @@ export function expandAllButton(rows, expanded, onToggle, id) {
   return h('button', { type: 'button', id, class: 'link small', 'data-testid': id, onclick: () => onToggle(rows.map((c) => c.id), !allOpen) },
     allOpen ? 'Close all details' : 'Open all details');
 }
+
+/** A headline number; with onClick it takes you to the screen that lists them. */
+export function tile(value, label, testid, onClick = null, hint = '') {
+  const inner = [h('span', { class: 'tile-value' }, typeof value === 'number' ? fmt(value) : value), h('span', { class: 'tile-label' }, label),
+    onClick && hint ? h('span', { class: 'tile-hint' }, hint) : null];
+  return onClick
+    ? h('button', { type: 'button', id: testid, class: 'tile tile-button', 'data-testid': testid, onclick: onClick }, inner)
+    : h('div', { class: 'tile', 'data-testid': testid }, inner);
+}

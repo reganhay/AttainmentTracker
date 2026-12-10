@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { generateDataset, writeWorkbook } from '../../tools/make_fake_workbook.mjs';
+import { themesOf } from '../../src/dashboard/themes.js';
 
 const URL = pathToFileURL(resolve('dist/AttainmentDashboard.html')).href;
 const LONG_NOTE = 'Long fake note for testing. '.repeat(6).trim();
@@ -39,6 +40,7 @@ function guard(page) {
 }
 
 const distinct = (list, f) => new Set(list.map(f)).size;
+const glanceCard = (page, name) => page.locator(`[data-testid="glance-row"][data-dept="${name}"]`);
 const multiDept = (list) => {
   const m = new Map();
   for (const c of list) (m.get(c.candidateNumber) ?? m.set(c.candidateNumber, new Set()).get(c.candidateNumber)).add(c.department);
@@ -66,25 +68,28 @@ test('full journey: load, exclude a sheet, confirm headers, filter and open a pu
   await expect(page.getByTestId('ov-pupils')).toContainText(String(distinct(concerns, (c) => c.candidateNumber)));
   await expect(page.getByTestId('ov-multi')).toContainText(String(multiDept(concerns)));
   await expect(page.getByTestId('ov-awaiting')).toContainText(String(concerns.filter((c) => c.ptAction == null).length));
-  // Departments at a glance: one row each, with concerns, pupils and awaiting PT action.
-  const glance = page.getByTestId('glance-row');
-  await expect(glance).toHaveCount(3);
-  const first = concerns.filter((c) => c.department === kept[0]);
-  await expect(glance.first()).toContainText(kept[0]);
-  await expect(glance.first().locator('td').nth(0)).toContainText(String(first.length));
-  await expect(glance.first().locator('td').nth(1)).toHaveText(String(distinct(first, (c) => c.candidateNumber)));
-  await expect(glance.first().locator('td').nth(2)).toHaveText(String(first.filter((c) => c.ptAction == null).length));
+  // Departments at a glance: one card each, with concerns, pupils and awaiting PT action.
+  await expect(page.getByTestId('glance-row')).toHaveCount(3);
+  for (const name of kept) {
+    const mine = concerns.filter((c) => c.department === name);
+    const card = glanceCard(page, name);
+    await expect(card.getByTestId('glance-concerns')).toHaveText(String(mine.length));
+    await expect(card.getByTestId('glance-pupils')).toContainText(`${distinct(mine, (c) => c.candidateNumber)} pupils`);
+    await expect(card.getByTestId('glance-awaiting')).toHaveText(String(mine.filter((c) => c.ptAction == null).length));
+    await expect(card.getByTestId('dept-flags')).toBeVisible();
+  }
 
   // Concern themes, with a tooltip on hover.
-  await expect(page.getByTestId('chart-themes').locator('.bar-row').first()).toContainText('Attendance');
-  await page.getByTestId('chart-themes').locator('.bar-row').first().hover();
+  await expect(page.getByTestId('theme-row').first()).toContainText('Attendance');
+  await page.getByTestId('theme-row').first().locator('.theme-bar').hover();
   await expect(page.getByTestId('tooltip')).toBeVisible();
   await expect(page.getByTestId('tooltip')).toContainText('Attendance');
 
-  // Selecting a department filters the whole dashboard.
+  // A department's Filter button filters the whole dashboard.
   const dept = kept[1];
   const inDept = concerns.filter((c) => c.department === dept);
-  await page.getByTestId('dept-glance').getByRole('button', { name: dept, exact: true }).click();
+  await glanceCard(page, dept).getByTestId('filter-department-toggle').click();
+  await expect(glanceCard(page, dept).getByTestId('filter-department-toggle')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('filter-department')).toHaveValue(dept);
   await expect(page.getByTestId('filter-status')).toContainText(`Showing ${inDept.length} of ${concerns.length} concerns. Department: ${dept}`);
   await expect(page.getByTestId('ov-concerns')).toContainText(String(inDept.length));
@@ -231,13 +236,13 @@ test('select anything to filter: bars, chips and removable filter chips', async 
   const check = guard(page);
   await openDashboard(page);
 
-  // A theme bar filters; selecting it again removes the filter.
-  const bar = page.getByTestId('chart-themes').locator('.bar-row').first();
-  await bar.click();
+  // A theme's Filter button filters; selecting it again removes the filter.
+  await page.getByTestId('theme-row').first().getByTestId('filter-theme-toggle').click();
   await expect(page.getByTestId('filter-chips')).toContainText('Concern theme: Attendance');
-  await expect(page.getByTestId('chart-themes').locator('.bar-row').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('theme-row').first().getByTestId('filter-theme-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('theme-row').first().getByTestId('filter-theme-toggle')).toBeFocused();
   await expect(page.getByTestId('more-filters')).toContainText('1');
-  await page.getByTestId('chart-themes').locator('.bar-row').first().click();
+  await page.getByTestId('theme-row').first().getByTestId('filter-theme-toggle').click();
   await expect(page.getByTestId('filter-chips')).toHaveCount(0);
 
   // A department chip on the Pupils tab filters, and the chip above the tabs removes it.
@@ -333,5 +338,86 @@ test('works the same with a one-department file', async ({ page }) => {
   await expect(page.getByTestId('filter-department').locator('option')).toHaveCount(2);
   await page.getByTestId('tab-pupils').click();
   await expect(page.getByTestId('pupil-count')).toHaveText(`${one.answerKey.pupilCount} pupils`);
+  await check();
+});
+
+test('department and theme pages: open from the Overview, dig in, and come back', async ({ page }) => {
+  const check = guard(page);
+  await openDashboard(page);
+  const dept = kept[0];
+  const mine = concerns.filter((c) => c.department === dept);
+  const awaiting = mine.filter((c) => c.ptAction == null);
+
+  // The department's name opens its page; focus moves to the heading.
+  await glanceCard(page, dept).getByTestId('open-department').click();
+  await expect(page.getByTestId('department-page')).toBeVisible();
+  await expect(page.locator('#page-heading')).toBeFocused();
+  await expect(page.getByTestId('page-name')).toHaveText(dept);
+  await expect(page.getByTestId('tab-overview')).toHaveAttribute('aria-selected', 'false');
+  await expect(page.getByTestId('dp-concerns')).toContainText(String(mine.length));
+  await expect(page.getByTestId('dp-pupils')).toContainText(String(distinct(mine, (c) => c.candidateNumber)));
+  await expect(page.getByTestId('dp-teachers')).toContainText(String(distinct(mine, (c) => c.teacher)));
+  await expect(page.getByTestId('dp-awaiting')).toContainText(String(awaiting.length));
+  // Backlog by wait band, trend, teachers, subjects, levels, themes, escalation, then the concern rows.
+  const bandTotal = (await Promise.all(['old', 'mid', 'new'].map(async (b) => Number(await page.getByTestId(`page-band-${b}`).locator('.band-value').textContent())))).reduce((a, b) => a + b, 0);
+  expect(bandTotal).toBe(awaiting.length);
+  for (const id of ['page-trend', 'page-weeks', 'page-teachers', 'page-subjects', 'page-levels', 'page-themes', 'page-escalation']) await expect(page.getByTestId(id)).toBeVisible();
+  await expect(page.getByTestId('page-count')).toHaveText(`${mine.length} concerns`);
+  await expect(page.getByTestId('page-row')).toHaveCount(Math.min(50, mine.length)); // 50 at a time
+  await page.getByTestId('page-row').first().getByTestId('row-toggle').click();
+  await expect(page.getByTestId('row-detail')).toHaveCount(1);
+
+  // A teacher opens the teacher page; Back returns to the department page, on that teacher.
+  const teacherBar = page.getByTestId('page-teachers').locator('.bar-row').first();
+  const teacher = await teacherBar.getAttribute('data-teacher');
+  await teacherBar.click();
+  await expect(page.getByTestId('teacher-name')).toHaveText(teacher);
+  await page.getByTestId('teacher-back').click();
+  await expect(page.getByTestId('department-page')).toBeVisible();
+  await expect(page.getByTestId('page-teachers').locator(`[data-teacher="${teacher}"]`)).toBeFocused();
+
+  // A theme opens its page on top; Back (and Escape) step back one page at a time.
+  await page.getByTestId('page-themes').locator('.bar-row', { hasText: 'Attendance' }).click();
+  await expect(page.getByTestId('theme-page')).toBeVisible();
+  await expect(page.locator('#page-heading')).toBeFocused();
+  const attendance = concerns.filter((c) => themesOf(c.concern).includes('Attendance'));
+  await expect(page.getByTestId('tp-concerns')).toContainText(String(attendance.length));
+  await expect(page.getByTestId('tp-departments')).toContainText(String(distinct(attendance, (c) => c.department)));
+  await expect(page.getByTestId('page-departments').locator('.bar-row')).toHaveCount(distinct(attendance, (c) => c.department));
+  await expect(page.getByTestId('page-dept-share')).toContainText(dept);
+  await page.getByTestId('page-back').click();
+  await expect(page.getByTestId('department-page')).toBeVisible();
+  await expect(page.getByTestId('page-themes').locator('[data-page="theme:Attendance"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('dept-glance')).toBeVisible();
+  await expect(glanceCard(page, dept).getByTestId('open-department')).toBeFocused();
+
+  // The page follows the filters (but not a filter for another department), and can filter the dashboard itself.
+  await page.getByTestId('more-filters').click();
+  await page.getByTestId('filter-from').fill('2026-10-01');
+  await page.getByTestId('filter-to').fill('2026-10-31');
+  await page.getByTestId('filter-to').blur();
+  await page.getByTestId('theme-row').first().getByTestId('open-theme').click();
+  await page.getByTestId('page-departments').locator(`[data-page="department:${dept}"]`).click();
+  await page.getByTestId('filter-department').selectOption(kept[1]);
+  const october = mine.filter((c) => c.date >= new Date(Date.UTC(2026, 9, 1)) && c.date <= new Date(Date.UTC(2026, 9, 31)));
+  await expect(page.getByTestId('dp-concerns')).toContainText(String(october.length));
+  await expect(page.getByTestId('department-page')).toContainText('Following your filters: Dates:');
+  await page.getByTestId('page-filter').click();
+  await expect(page.getByTestId('filter-department')).toHaveValue(dept);
+  await expect(page.getByTestId('page-filter')).toHaveAttribute('aria-pressed', 'true');
+
+  // A wait band takes you to Follow-up for the department.
+  await page.getByTestId('clear-filters').click();
+  await page.getByTestId('page-band-old').click();
+  await expect(page.getByTestId('tab-followup')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('filter-department')).toHaveValue(dept);
+  await expect(page.getByTestId('band-old')).toHaveAttribute('aria-pressed', 'true');
+  // Choosing a tab from a page closes it.
+  await page.getByTestId('tab-overview').click();
+  await glanceCard(page, dept).getByTestId('open-department').click();
+  await page.getByTestId('tab-pupils').click();
+  await expect(page.getByTestId('department-page')).toHaveCount(0);
+  await expect(page.getByTestId('tab-pupils')).toBeFocused();
   await check();
 });

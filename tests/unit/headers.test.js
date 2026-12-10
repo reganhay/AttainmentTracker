@@ -246,7 +246,7 @@ describe('generated workbooks with different header rows', () => {
     expect(rep(e.blankRowsInData.sheet).blankRowsSkipped).toBe(e.blankRowsInData.count);
     expect(rep(e.textDate.sheet).dates.text).toBe(1);
 
-    for (const name of ds.answerKey.otherSheets) expect(initialHeaderConfig(byName[name]).suggested.confident).toBe(false);
+    for (const name of ds.answerKey.otherSheets) expect(initialHeaderConfig(byName[name]).suggested.confident).toBe(name === 'Template');
   });
 });
 

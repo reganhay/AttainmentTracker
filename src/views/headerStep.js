@@ -1,6 +1,9 @@
 /**
- * Step 3: confirm each included sheet's header row, map any missing columns
- * and review the validation report (PLAN.md, Stage 2).
+ * Step 3: confirm each included sheet's header row (PLAN.md, Stage 2).
+ *
+ * Kept simple for a non-technical user: the main choice is "Confirm all
+ * suggested rows" or "Confirm one at a time". Column mapping is optional and
+ * hidden under "Advanced: check columns". The data check is a dashboard tab.
  */
 import { h } from './dom.js';
 import { EXPECTED_COLUMNS } from '../ingest/columns.js';
@@ -14,11 +17,6 @@ const MAX_CELL = 32;
 const LABEL = Object.fromEntries(EXPECTED_COLUMNS.map((c) => [c.key, c.label]));
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-function rowList(rows, max = 8) {
-  if (rows.length <= max) return rows.length > 1 ? `${rows.slice(0, -1).join(', ')} and ${rows.at(-1)}` : String(rows[0]);
-  return `${rows.slice(0, max).join(', ')} and ${rows.length - max} more`;
-}
 
 function cellText(v) {
   if (v == null) return '';
@@ -97,45 +95,28 @@ function mappingTable({ data, config, onMapping }) {
   );
 }
 
-function reportView(report) {
-  const items = [];
-  const add = (level, text) => items.push(h('li', { class: `report-${level}` }, text));
-  const c = report.candidate;
-  const d = report.dates;
+/** Why a header row can't be confirmed, in plain words (or null if it can). */
+function blockingReason(config, report) {
+  if (config.headerIndex == null) return 'Choose the row that holds the column headings.';
+  if (report.missingRequired.length) return `Row ${config.headerIndex + 1} has no Candidate Number column. Choose the row with the column headings (or set the column under “Advanced: check columns”).`;
+  if (report.rowsRead === 0) return `No rows with a candidate number were found below row ${config.headerIndex + 1}.`;
+  return null;
+}
 
-  add(report.rowsRead ? 'ok' : 'error', `${plural(report.rowsRead, 'concern row')} read below the header row.`);
-  if (report.blankRowsSkipped) add('info', `${plural(report.blankRowsSkipped, 'blank row')} skipped.`);
-  if (report.templateRowsSkipped) add('info', `${plural(report.templateRowsSkipped, 'unused template row')} skipped (no candidate number and nothing entered yet).`);
-  if (report.missingRequired.length) add('error', 'Candidate Number column not chosen. It is needed to link pupils across sheets.');
-  const optionalMissing = report.missingColumns.filter((k) => !report.missingRequired.includes(k));
-  if (optionalMissing.length) add('warning', `Not found in this sheet: ${optionalMissing.map((k) => LABEL[k]).join(', ')}.`);
-  if (c.storedAsNumber) add('info', c.storedAsNumber === 1
-    ? '1 candidate number stored as a number; it will be read as text.'
-    : `${c.storedAsNumber} candidate numbers stored as numbers; they will be read as text.`);
-  if (c.leadingZeroRestored.length) add('warning', `Candidate numbers that lost their leading zero (restored): row${c.leadingZeroRestored.length === 1 ? '' : 's'} ${rowList(c.leadingZeroRestored)}.`);
-  if (c.missing.length) add('warning', `Something entered but no candidate number, so not counted: row${c.missing.length === 1 ? '' : 's'} ${rowList(c.missing)}.`);
-  if (c.invalid.length) add('warning', `Candidate number is not 9 digits: row${c.invalid.length === 1 ? '' : 's'} ${rowList(c.invalid)}.`);
-  if (d.text || d.serial) add('info', `${plural(d.text + d.serial, 'date')} typed as text or a number; understood correctly.`);
-  if (d.missing.length) add('warning', `No date: row${d.missing.length === 1 ? '' : 's'} ${rowList(d.missing)}.`);
-  if (d.invalid.length) add('warning', `Date not understood, or a year that can't be right: row${d.invalid.length === 1 ? '' : 's'} ${rowList(d.invalid)}.`);
-  // A typed Attainment Concern column has many different entries: one line, not a warning each.
-  const typedConcerns = report.unknownValues.filter((u) => u.key === 'concern');
-  const unknown = typedConcerns.length > 5 ? report.unknownValues.filter((u) => u.key !== 'concern') : report.unknownValues;
-  if (typedConcerns.length > 5) add('info', `Attainment Concern is typed in (${typedConcerns.length} different entries). The dashboard groups it into themes.`);
-  for (const u of unknown.slice(0, 10)) add('warning', `${u.label}: unexpected value "${u.value}" (${plural(u.count, 'row')}).`);
-  if (unknown.length > 10) add('warning', `${unknown.length - 10} more unexpected values.`);
-
-  return h('div', { class: 'report', 'data-testid': 'report' },
-    h('h4', {}, 'Data check'),
-    h('ul', {}, items));
+/** The hint above the preview: where the suggested row came from. */
+function hintFor(config) {
+  if (config.fromProfile) return `Header row ${config.headerIndex + 1} comes from your settings profile.`;
+  if (config.suggested?.confident) return `Suggested header row: ${config.suggested.index + 1} (${config.suggested.count} of ${EXPECTED_COLUMNS.length} columns recognised).`;
+  if (config.suggested?.index >= 0) return `This sheet doesn't look like an attainment log. Row ${config.suggested.index + 1} is the closest match; check it carefully.`;
+  return 'No header row found. Choose the row that holds the column headings.';
 }
 
 /**
  * @param {{
  *   sheets: { name: string, isDepartment: boolean }[], // included sheets only
  *   configs: Record<string, any>, dataByName: Record<string, unknown[][]>,
- *   current: string, showNames: boolean, previewRows: Record<string, number>, notes: string[],
- *   onSelectSheet, onHeaderRow, onMapping, onConfirm, onConfirmAll, onToggleNames, onMoreRows,
+ *   current: string, mode: 'summary'|'one', showColumns: boolean, showNames: boolean, previewRows: Record<string, number>, notes: string[],
+ *   onSelectSheet, onHeaderRow, onMapping, onConfirm, onConfirmAll, onMode, onToggleColumns, onToggleNames, onMoreRows,
  *   onBack, onSaveProfile, onContinue, saveMessage: string|null,
  * }} o
  */
@@ -143,32 +124,104 @@ export function renderHeaderStep(o) {
   const statuses = Object.fromEntries(o.sheets.map((s) => [s.name, sheetStatus(o.configs[s.name], o.dataByName[s.name])]));
   const confirmedCount = o.sheets.filter((s) => o.configs[s.name]?.confirmed).length;
   const allConfirmed = confirmedCount === o.sheets.length;
-  const sheetIdx = Math.max(0, o.sheets.findIndex((s) => s.name === o.current));
-  const sheet = o.sheets[sheetIdx];
-  const data = o.dataByName[sheet.name] ?? [];
-  const config = o.configs[sheet.name];
-  const status = statuses[sheet.name];
-  const report = status.report;
-  const blocking = !report || reportLevel(report) === 'error';
-  const rows = Math.min(data.length, o.previewRows[sheet.name] ?? Math.max(PREVIEW_ROWS, (config.headerIndex ?? 0) + 6));
-  const readyToConfirmAll = o.sheets.some((s) => !o.configs[s.name]?.confirmed
-    && statuses[s.name].report && ['ok', 'warning'].includes(statuses[s.name].level) && o.configs[s.name]?.suggested?.confident !== false);
+  const canConfirm = (s) => !o.configs[s.name]?.confirmed && statuses[s.name].report
+    && ['ok', 'warning'].includes(statuses[s.name].level) && o.configs[s.name]?.suggested?.confident !== false;
+  const readyToConfirmAll = o.sheets.filter(canConfirm);
+  const needChecking = o.sheets.filter((s) => !o.configs[s.name]?.confirmed && !canConfirm(s));
 
-  let hint;
-  if (config.fromProfile) hint = `Header row ${config.headerIndex + 1} comes from your settings profile.`;
-  else if (config.suggested?.confident) hint = `Suggested header row: ${config.suggested.index + 1} (${config.suggested.count} of ${EXPECTED_COLUMNS.length} columns recognised).`;
-  else if (config.suggested?.index >= 0) hint = `This sheet doesn't look like an attainment log. Row ${config.suggested.index + 1} is the closest match; check it carefully.`;
-  else hint = 'No header row found. Choose the row that holds the column headings.';
+  const footer = h('div', { class: 'actions step-footer' },
+    h('span', { 'data-testid': 'confirmed-count', 'data-announce': '' }, `${confirmedCount} of ${o.sheets.length} sheets confirmed`),
+    h('button', { type: 'button', id: 'save-profile', class: 'secondary', disabled: !allConfirmed, onclick: o.onSaveProfile, 'data-testid': 'save-profile' }, 'Save settings profile'),
+    h('button', { type: 'button', id: 'continue-dashboard', class: `primary${allConfirmed ? ' big' : ''}`, disabled: !allConfirmed, onclick: o.onContinue, 'data-testid': 'continue-dashboard' },
+      allConfirmed ? 'Continue' : 'Continue (confirm every sheet first)'));
 
-  return h('section', { class: 'card', 'aria-labelledby': 'headers-heading', 'data-testid': 'header-step' },
+  return h('section', { class: 'card', 'aria-labelledby': 'headers-heading', 'data-testid': 'header-step', 'data-mode': o.mode },
     h('div', { class: 'card-head' },
       h('h2', { id: 'headers-heading', tabindex: '-1' }, '3. Confirm header rows'),
       h('button', { type: 'button', class: 'link', onclick: o.onBack, 'data-testid': 'back-to-sheets' }, 'Back to sheets'),
     ),
-    h('p', { class: 'muted' }, 'For each sheet, check the highlighted row holds the column headings. If not, choose the right row. Names are hidden in this preview.'),
     o.notes?.length ? h('div', { class: 'warning', role: 'status', 'data-testid': 'profile-notes' },
       h('strong', {}, 'Settings profile applied.'), h('ul', {}, o.notes.map((n) => h('li', {}, n)))) : null,
+    o.mode === 'one'
+      ? oneAtATime(o, statuses)
+      : summary(o, { statuses, allConfirmed, readyToConfirmAll, needChecking }),
+    footer,
+    o.saveMessage ? h('p', { class: 'muted small', role: 'status', 'data-testid': 'save-message' }, o.saveMessage) : null,
+  );
+}
 
+/** The first view: every sheet's suggested header row, and the two big choices. */
+function summary(o, { statuses, allConfirmed, readyToConfirmAll, needChecking }) {
+  const rows = o.sheets.map((s, i) => {
+    const c = o.configs[s.name];
+    const st = statuses[s.name];
+    let status;
+    if (c.confirmed) status = h('span', { class: 'status-done' }, h('span', { 'aria-hidden': 'true' }, '✓ '), 'Confirmed');
+    else if (needChecking.includes(s)) status = h('span', { class: 'status-check' }, h('span', { 'aria-hidden': 'true' }, '! '), 'Needs checking');
+    else status = h('span', { class: 'status-suggested' }, 'Suggested, not yet confirmed');
+    return h('tr', { 'data-testid': 'header-summary-row', dataset: { sheet: s.name } },
+      h('th', { scope: 'row' }, s.name),
+      h('td', { class: 'num' }, c.headerIndex == null ? 'Not found' : `Row ${c.headerIndex + 1}`),
+      h('td', {}, status),
+      h('td', {}, h('button', {
+        type: 'button', id: `check-sheet-${i}`, class: 'link', 'data-testid': 'check-sheet',
+        'data-focus-after': 'sheet-heading', onclick: () => o.onMode('one', s.name),
+      }, c.confirmed ? 'Look again' : 'Check', h('span', { class: 'visually-hidden' }, ` the header row for ${s.name}`))));
+  });
+
+  let actions;
+  if (allConfirmed) {
+    actions = h('div', { class: 'big-actions done', 'data-testid': 'all-confirmed' },
+      h('p', { class: 'big-actions-lead' }, h('span', { 'aria-hidden': 'true' }, '✓ '), `All ${plural(o.sheets.length, 'sheet')} confirmed. Choose Continue to see what was found.`));
+  } else {
+    const n = readyToConfirmAll.length;
+    actions = h('div', { class: 'big-actions', 'data-testid': 'header-actions' },
+      h('p', { class: 'big-actions-lead' }, n
+        ? `The header row was found on ${n === o.sheets.length ? `all ${plural(n, 'sheet')}` : `${n} of ${plural(o.sheets.length, 'sheet')}`}. Is it right?`
+        : 'Some sheets need their header row choosing.'),
+      h('div', { class: 'big-buttons' },
+        n ? h('button', { type: 'button', id: 'confirm-all', class: 'primary big', 'data-testid': 'confirm-all', 'data-focus-after': 'continue-dashboard confirm-one', onclick: o.onConfirmAll },
+          `Confirm all suggested rows (${n})`) : null,
+        h('button', { type: 'button', id: 'confirm-one', class: `${n ? 'secondary' : 'primary'} big`, 'data-testid': 'confirm-one', 'data-focus-after': 'sheet-heading', onclick: () => o.onMode('one') },
+          'Confirm one at a time')),
+      h('p', { class: 'muted small' }, n
+        ? 'Confirm all if you trust the suggestions (they usually are right). Or look at each sheet first: you will see its first rows with the header row highlighted.'
+        : 'You will see each sheet\'s first rows and click the row with the column headings.'),
+      needChecking.length
+        ? h('p', { class: 'warning', 'data-testid': 'need-checking' },
+          `${needChecking.map((s) => s.name).join(', ')} ${needChecking.length === 1 ? 'needs' : 'need'} checking one at a time${n ? ' after confirming the others' : ''}.`)
+        : null);
+  }
+
+  return [
+    h('p', {}, 'Each sheet has a row with the column headings (Candidate Number, Known As, Surname, …). The dashboard has found it for you: check it and confirm.'),
+    actions,
+    h('div', { class: 'table-wrap' },
+      h('table', { class: 'data header-summary', 'data-testid': 'header-summary' },
+        h('caption', { class: 'visually-hidden' }, 'Header row for each sheet'),
+        h('thead', {}, h('tr', {},
+          h('th', { scope: 'col' }, 'Sheet'), h('th', { scope: 'col', class: 'num' }, 'Header row'),
+          h('th', { scope: 'col' }, 'Status'), h('th', { scope: 'col' }, h('span', { class: 'visually-hidden' }, 'Action')))),
+        h('tbody', {}, rows))),
+  ];
+}
+
+/** One sheet at a time: the preview with the header row highlighted, and the optional column check. */
+function oneAtATime(o, statuses) {
+  const sheetIdx = Math.max(0, o.sheets.findIndex((s) => s.name === o.current));
+  const sheet = o.sheets[sheetIdx];
+  const data = o.dataByName[sheet.name] ?? [];
+  const config = o.configs[sheet.name];
+  const report = statuses[sheet.name].report;
+  const reason = report ? blockingReason(config, report) : blockingReason(config, null);
+  const rows = Math.min(data.length, o.previewRows[sheet.name] ?? Math.max(PREVIEW_ROWS, (config.headerIndex ?? 0) + 6));
+  const missing = report ? report.missingColumns.filter((k) => !report.missingRequired.includes(k)) : [];
+  const nextName = o.sheets.slice(sheetIdx + 1).concat(o.sheets.slice(0, sheetIdx)).find((s) => !o.configs[s.name]?.confirmed && s.name !== sheet.name)?.name;
+
+  return [
+    h('p', { class: 'muted' },
+      'Check the highlighted row holds the column headings. If not, click the right row. Names are hidden in this preview. ',
+      h('button', { type: 'button', class: 'link', id: 'header-summary-link', 'data-testid': 'header-summary-link', 'data-focus-after': 'confirm-all confirm-one continue-dashboard', onclick: () => o.onMode('summary') }, 'Back to all sheets')),
     h('div', { class: 'sheet-tabs', role: 'group', 'aria-label': 'Sheets' }, o.sheets.map((s, i) => {
       const st = statuses[s.name];
       return h('button', {
@@ -179,8 +232,8 @@ export function renderHeaderStep(o) {
     })),
 
     h('div', { class: 'sheet-panel', 'data-testid': 'sheet-panel', dataset: { sheet: sheet.name } },
-      h('h3', {}, sheet.name),
-      h('p', { 'data-testid': 'header-hint' }, hint),
+      h('h3', { id: 'sheet-heading', tabindex: '-1' }, sheet.name),
+      h('p', { 'data-testid': 'header-hint' }, hintFor(config)),
       h('label', { class: 'toggle' },
         h('input', { type: 'checkbox', id: 'show-names', checked: o.showNames, onchange: (e) => o.onToggleNames(e.target.checked), 'data-testid': 'show-names' }),
         ' Show names in preview'),
@@ -189,30 +242,30 @@ export function renderHeaderStep(o) {
         ? h('button', { type: 'button', id: 'more-rows', class: 'link', onclick: () => o.onMoreRows(sheet.name, rows + PREVIEW_ROWS) }, `Show ${Math.min(PREVIEW_ROWS, data.length - rows)} more rows`)
         : null,
 
-      config.headerIndex != null
-        ? h('div', { class: 'panel-columns' },
-          mappingTable({ data, config, onMapping: (k, v) => o.onMapping(sheet.name, k, v) }),
-          reportView(report))
-        : null,
+      reason && !config.confirmed ? h('p', { class: 'error', 'data-testid': 'header-problem' }, reason) : null,
 
-      h('div', { class: 'actions' },
+      h('div', { class: 'actions confirm-row' },
         config.confirmed
           ? h('span', { class: 'confirmed-note', 'data-testid': 'confirmed-note' }, `✓ Header row ${config.headerIndex + 1} confirmed`)
           : h('button', {
-            type: 'button', id: 'confirm-sheet', class: 'primary', disabled: blocking, 'data-testid': 'confirm-sheet',
+            type: 'button', id: 'confirm-sheet', class: 'primary big', disabled: Boolean(reason), 'data-testid': 'confirm-sheet', 'data-focus-after': 'continue-dashboard sheet-heading',
             onclick: () => o.onConfirm(sheet.name),
-          }, config.headerIndex == null ? 'Choose a header row first' : `Confirm header row ${config.headerIndex + 1} for ${sheet.name}`),
-      ),
-    ),
+          }, config.headerIndex == null ? 'Choose a header row first' : `Confirm row ${config.headerIndex + 1} for ${sheet.name}${nextName ? ' and go to the next sheet' : ''}`)),
 
-    h('div', { class: 'actions step-footer' },
-      h('span', { 'data-testid': 'confirmed-count', 'data-announce': '' }, `${confirmedCount} of ${o.sheets.length} sheets confirmed`),
-      readyToConfirmAll && !allConfirmed
-        ? h('button', { type: 'button', id: 'confirm-all', class: 'secondary', onclick: o.onConfirmAll, 'data-testid': 'confirm-all' }, 'Confirm all suggested rows')
+      config.headerIndex != null
+        ? h('div', { class: 'advanced' },
+          h('button', {
+            type: 'button', id: 'toggle-columns', class: 'link disclosure', 'data-testid': 'toggle-columns',
+            'aria-expanded': String(o.showColumns), 'aria-controls': 'columns-panel', onclick: () => o.onToggleColumns(!o.showColumns),
+          }, h('span', { 'aria-hidden': 'true' }, o.showColumns ? '▾ ' : '▸ '), 'Advanced: check columns',
+          missing.length ? ` (${plural(missing.length, 'column')} not found)` : ' (all found)'),
+          o.showColumns
+            ? h('div', { id: 'columns-panel', class: 'columns-panel', 'data-testid': 'columns-panel' },
+              h('p', { class: 'muted small' }, 'The columns usually match the dashboard already. Change one only if it has been matched to the wrong column.'),
+              missing.length ? h('p', { class: 'warning small', 'data-testid': 'columns-note' }, `Not found in this sheet: ${missing.map((k) => LABEL[k]).join(', ')}.`) : null,
+              mappingTable({ data, config, onMapping: (k, v) => o.onMapping(sheet.name, k, v) }))
+            : null)
         : null,
-      h('button', { type: 'button', id: 'save-profile', class: 'secondary', disabled: !allConfirmed, onclick: o.onSaveProfile, 'data-testid': 'save-profile' }, 'Save settings profile'),
-      h('button', { type: 'button', id: 'continue-dashboard', class: 'primary', disabled: !allConfirmed, onclick: o.onContinue, 'data-testid': 'continue-dashboard' }, 'Continue'),
     ),
-    o.saveMessage ? h('p', { class: 'muted small', role: 'status', 'data-testid': 'save-message' }, o.saveMessage) : null,
-  );
+  ];
 }

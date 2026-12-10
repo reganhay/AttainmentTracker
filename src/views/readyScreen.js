@@ -62,6 +62,8 @@ export function renderReadyScreen({ model, summary, onBack, onOpen }) {
   const tile = (value, label, testid) => h('div', { class: 'tile', 'data-testid': testid },
     h('span', { class: 'tile-value' }, String(value)), h('span', { class: 'tile-label' }, label));
 
+  const items = qualityItems(model);
+  const problems = items.filter((it) => it.level === 'warning').length;
   return h('section', { class: 'card', 'aria-labelledby': 'ready-heading', 'data-testid': 'ready' },
     h('div', { class: 'card-head' },
       h('h2', { id: 'ready-heading', tabindex: '-1' }, 'Ready'),
@@ -74,14 +76,15 @@ export function renderReadyScreen({ model, summary, onBack, onOpen }) {
       tile(s.threePlusDepartmentPupils, 'in three or more departments', 'tile-three'),
       tile(s.awaitingPt, 'concerns awaiting PT action', 'tile-awaiting'),
     ),
+    h('div', { class: 'open-dashboard-row' },
+      h('button', { type: 'button', id: 'open-dashboard', class: 'primary huge', 'data-testid': 'open-dashboard', onclick: onOpen }, 'Open dashboard')),
     range ? h('p', { class: 'muted small', 'data-testid': 'ready-range' },
       `Concerns dated ${range}${model.quality.session ? ` (session ${model.quality.session.label})` : ''}.`) : null,
-    h('div', { class: 'report' },
-      h('h4', {}, 'Data quality'),
+    // Hidden until opened: the same list is on the dashboard's Data check tab.
+    h('details', { class: 'report quality-details', 'data-testid': 'quality-details' },
+      h('summary', {}, 'Data quality: ', problems ? `${plural(problems, 'thing')} to check in the workbook` : 'no problems found'),
       h('ul', { 'data-testid': 'quality' },
-        qualityItems(model).map((it) => h('li', { class: `report-${it.level}`, 'data-testid': it.testid }, it.text))),
-    ),
-    h('div', { class: 'actions' },
-      h('button', { type: 'button', class: 'primary', 'data-testid': 'open-dashboard', onclick: onOpen }, 'Open dashboard')),
+        items.map((it) => h('li', { class: `report-${it.level}`, 'data-testid': it.testid }, it.text))),
+      h('p', { class: 'muted small' }, 'You can also read this on the dashboard\'s Data check tab, with what was read from each sheet.')),
   );
 }

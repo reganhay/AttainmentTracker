@@ -59,8 +59,8 @@ test('loads the fixture with the file picker and lists its sheets', async ({ pag
   await expect(page.getByTestId('only-select')).toHaveValue('Languages');
 
   await page.getByTestId('continue').click();
-  await expect(page.getByTestId('sheet-tab')).toHaveCount(1);
-  await expect(page.getByTestId('sheet-tab')).toContainText('Languages');
+  await expect(page.getByTestId('header-summary-row')).toHaveCount(1);
+  await expect(page.getByTestId('header-summary-row')).toContainText('Languages');
   await check();
 });
 
@@ -77,8 +77,13 @@ test('detects non-department and hidden sheets and lets the user override', asyn
   }
   for (const name of key.otherSheets) {
     await expect(checkbox(page, name)).not.toBeChecked();
-    await expect(rowFor(page, name)).toContainText('Not a department sheet');
+    // The blank template has the log's header row, but only a department's name gets a sheet ticked.
+    await expect(rowFor(page, name)).toContainText(name === 'Template' ? 'Not a department (has log columns)' : 'Not a department sheet');
   }
+  await expect(rowFor(page, 'Template')).toContainText('Row 2');
+  await checkbox(page, 'Template').check();
+  await expect(page.getByTestId('override-warning')).toContainText('Template is not one of the departments');
+  await checkbox(page, 'Template').uncheck();
   await expect(rowFor(page, 'Lookups')).toContainText('Hidden');
   await expect(rowFor(page, 'Technologies')).not.toContainText('Hidden');
 

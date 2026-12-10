@@ -3,6 +3,7 @@
  * Department sheets are ticked by default; other sheets are not.
  */
 import { h } from './dom.js';
+import { DEPARTMENTS } from '../ingest/departments.js';
 import { includedSheets, selectAllDepartments, selectOnly, setIncluded } from '../ingest/sheets.js';
 
 // The department last chosen in "Only my department" (a sheet name, not pupil data).
@@ -38,9 +39,11 @@ export function renderSheetPicker({ fileName, sheets, onChange, onContinue, onRe
       h('td', {},
         s.isDepartment
           ? h('span', { class: 'badge badge-dept' }, 'Department')
-          : h('span', { class: 'badge badge-other' }, 'Not a department sheet')),
-      h('td', { class: 'num' }, s.isDepartment ? `Row ${s.headerRow}` : '—'),
-      h('td', { class: 'num' }, s.isDepartment ? String(s.dataRows) : String(s.nonBlankRows)),
+          : s.looksLikeLog
+            ? h('span', { class: 'badge badge-other', 'data-testid': 'not-dept-log' }, 'Not a department (has log columns)')
+            : h('span', { class: 'badge badge-other' }, 'Not a department sheet')),
+      h('td', { class: 'num' }, s.looksLikeLog ? `Row ${s.headerRow}` : '—'),
+      h('td', { class: 'num' }, s.looksLikeLog ? String(s.dataRows) : String(s.nonBlankRows)),
       h('td', { class: 'title-cell' }, s.title || h('span', { class: 'muted' }, '(blank)')),
     );
   });
@@ -66,7 +69,7 @@ export function renderSheetPicker({ fileName, sheets, onChange, onContinue, onRe
       'Opened ', h('strong', {}, fileName), `: ${sheets.length} sheet${sheets.length === 1 ? '' : 's'}, `,
       `${departments.length} department sheet${departments.length === 1 ? '' : 's'} found.`),
     h('p', { class: 'muted' },
-      'Untick any sheet you don\'t need. Sheets that are not attainment logs (instructions, lookup lists, class lists) are left out automatically; tick one to include it anyway.'),
+      `Sheets named after a department (${DEPARTMENTS.map((d) => d.name).join(', ')}) are ticked for you. Every other sheet, such as instructions, templates or copies, is left out; tick one to include it anyway. Untick any department you don't need.`),
 
     profileControl(onProfileFile, profileError),
 
@@ -78,7 +81,7 @@ export function renderSheetPicker({ fileName, sheets, onChange, onContinue, onRe
 
     departments.length === 0
       ? h('p', { class: 'warning', role: 'alert', 'data-testid': 'no-departments' },
-        'No department sheets were found: no sheet has a row with the expected column headings (Candidate Number, Known As, Surname, …). Check this is the attainment log, or tick the sheets to include.')
+        `No department sheets were found: no sheet is named after a department (${DEPARTMENTS.map((d) => d.name).join(', ')}). Check this is the attainment log, or tick the sheets to include.`)
       : null,
 
     h('div', { class: 'table-wrap' },
@@ -94,11 +97,13 @@ export function renderSheetPicker({ fileName, sheets, onChange, onContinue, onRe
         )),
         h('tbody', {}, rows),
       )),
-    h('p', { class: 'muted small' }, 'Rows: concern rows below the header row for department sheets; rows with any content for other sheets.'),
+    h('p', { class: 'muted small' }, 'Rows: concern rows below the header row for sheets with the attainment-log columns; rows with any content for other sheets.'),
 
     overrides.length
       ? h('p', { class: 'warning', 'data-testid': 'override-warning' },
-        `${overrides.map((s) => s.name).join(', ')} ${overrides.length === 1 ? "doesn't" : "don't"} look like an attainment log. You will be asked to choose the header row in the next step.`)
+        overrides.map((s) => (s.looksLikeLog
+          ? `${s.name} is not one of the departments, but it will be included as if it were one.`
+          : `${s.name} doesn't look like an attainment log. You will be asked to choose the header row in the next step.`)).join(' '))
       : null,
 
     h('div', { class: 'actions' },

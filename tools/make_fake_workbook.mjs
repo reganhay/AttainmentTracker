@@ -9,7 +9,8 @@
  * What it can vary:
  *   - number of department sheets and concerns per sheet
  *   - the header row on each sheet (title row + varying blank/intro rows)
- *   - extra non-department sheets (instructions, lookup lists, class list)
+ *   - extra non-department sheets (instructions, lookup lists, class list, and a
+ *     blank template that has the full header row but is not a department)
  *   - edge cases: leading-zero / numeric candidate numbers, blank rows,
  *     stray spaces, a name mismatch, a text date, a duplicate row
  *   - hidden sheets (the Lookups sheet is hidden, as it often is in real logs)
@@ -54,19 +55,25 @@ export const TEACHER_ACTIONS = [
 ];
 export const PT_ACTIONS = ['Learner conversation', 'Noted for information', 'All supports exhausted', 'None'];
 
+// The first seven are named after the school's departments (src/ingest/departments.js), some
+// with a variant spelling (Sciences, Mathematics) that must still be recognised.
 export const DEPARTMENTS = [
   { name: 'Technologies', subjects: ['Business', 'Computing', 'CDT'], teachers: ['A Teacher', 'B Teacher', 'C Teacher', 'D Teacher'] },
   { name: 'Health & Wellbeing', subjects: ['Hospitality', 'Home Economics', 'Physical Education'], teachers: ['E Teacher', 'F Teacher', 'G Teacher', 'H Teacher'] },
-  { name: 'Languages', subjects: ['French', 'German', 'Spanish'], teachers: ['I Teacher', 'J Teacher', 'K Teacher'] },
+  { name: 'Languages', subjects: ['English', 'French', 'Spanish'], teachers: ['I Teacher', 'J Teacher', 'K Teacher'] },
   { name: 'Sciences', subjects: ['Biology', 'Chemistry', 'Physics'], teachers: ['L Teacher', 'M Teacher', 'N Teacher'] },
   { name: 'Mathematics', subjects: ['Mathematics', 'Applications of Maths'], teachers: ['O Teacher', 'P Teacher', 'Q Teacher'] },
-  { name: 'English', subjects: ['English'], teachers: ['R Teacher', 'S Teacher', 'T Teacher'] },
-  // Further departments, so the Stage 5 performance test can build a 10-sheet workbook.
-  { name: 'Social Subjects', subjects: ['Geography', 'History', 'Modern Studies'], teachers: ['U Teacher', 'V Teacher', 'W Teacher'] },
   { name: 'Expressive Arts', subjects: ['Art & Design', 'Drama', 'Music'], teachers: ['X Teacher', 'Y Teacher', 'Z Teacher'] },
+  { name: 'Humanities', subjects: ['Geography', 'History', 'Modern Studies'], teachers: ['U Teacher', 'V Teacher', 'W Teacher'] },
+  // Sheets with the log layout that are NOT departments, so the Stage 5 performance test can build a
+  // 10-sheet workbook (it ticks these by hand).
+  { name: 'English Extra', subjects: ['English'], teachers: ['R Teacher', 'S Teacher', 'T Teacher'] },
   { name: 'RMPS', subjects: ['RMPS'], teachers: ['AA Teacher', 'AB Teacher'] },
   { name: 'Support for Learning', subjects: ['Study Skills'], teachers: ['AC Teacher', 'AD Teacher'] },
 ];
+
+/** How many of DEPARTMENTS are named after a real department (and so ticked automatically). */
+export const NAMED_DEPARTMENTS = 7;
 
 const FIRST_NAMES = ['Alex', 'Bailey', 'Casey', 'Dana', 'Eden', 'Finley', 'Gray', 'Harper', 'Indy', 'Jordan', 'Kai', 'Logan', 'Morgan', 'Nova', 'Oakley', 'Parker', 'Quinn', 'Reese', 'Sky', 'Taylor', 'Umi', 'Val', 'Wren', 'Xan', 'Yael', 'Zuri'];
 const SURNAMES = ['Fakename', 'Testerson', 'Sampleton', 'Mockridge', 'Dummond', 'Placeholt', 'Exampleby', 'Notreal', 'Madeupson', 'Fictionel', 'Pretendy', 'Synthwell'];
@@ -261,6 +268,16 @@ export function generateDataset({
         ...pool.slice(0, 20).map((p, i) => [p.candidateNumber, p.knownAs, p.surname, `S${4 + (i % 3)}${String.fromCharCode(65 + (i % 4))}`]),
       ],
     });
+    // A blank template with the full attainment-log header row (as real workbooks often have):
+    // it looks like a log, but it is not a department, so it must not be ticked automatically.
+    others.push({
+      name: 'Template', kind: 'other', hasLogHeader: true,
+      grid: [
+        ['Attainment Log template (FAKE DATA)'],
+        HEADERS,
+        ...Array.from({ length: 5 }, () => [null, '#N/A', '#N/A', null, null, null, 'No']),
+      ],
+    });
   }
 
   // Interleave: an "other" sheet first, the rest after the departments.
@@ -277,7 +294,7 @@ export function generateDataset({
     edgeCases: edge,
     answerKey: {
       sheetNames: sheetOrder.map((s) => s.name),
-      departmentSheets: sheets.map((s) => ({ name: s.name, headerRow: s.headerRow, rowCount: s.rows.length })),
+      departmentSheets: sheets.map((s, i) => ({ name: s.name, headerRow: s.headerRow, rowCount: s.rows.length, named: i < NAMED_DEPARTMENTS })),
       otherSheets: others.map((s) => s.name),
       hiddenSheets: hidden,
       concernCount: concerns.length,

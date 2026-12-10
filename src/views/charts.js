@@ -25,7 +25,7 @@ function legend(series) {
     series.map((s) => h('li', {}, h('span', { class: `swatch ${seriesClass(s)}`, 'aria-hidden': 'true' }), s)));
 }
 
-function tableView(caption, headers, rows) {
+export function tableView(caption, headers, rows) {
   return h('details', { class: 'chart-table' },
     h('summary', {}, 'Show as a table'),
     h('div', { class: 'table-wrap' },
@@ -42,7 +42,7 @@ const empty = () => h('p', { class: 'muted chart-empty' }, 'No concerns match th
  * @param {{ title: string, testid: string, rows: { key: string, total: number, parts?: Record<string, number> }[],
  *   stacked?: boolean, onSelect?: (key: string) => void, selectHint?: string, unit?: string }} o
  */
-export function barChart({ title, testid, rows, stacked = false, onSelect = null, selectHint = '', unit = 'concerns', focusAfter = null, selected = null }) {
+export function barChart({ title, testid, rows, stacked = false, onSelect = null, selectHint = '', unit = 'concerns', focusAfter = null, selected = null, dataOf = null }) {
   const max = Math.max(1, ...rows.map((r) => r.total));
   const series = stacked ? SERIES.filter((s) => rows.some((r) => r.parts?.[s])) : [];
   const body = rows.map((r) => {
@@ -73,7 +73,7 @@ export function barChart({ title, testid, rows, stacked = false, onSelect = null
     return onSelect
       ? h('button', {
         type: 'button', id: `${testid}-bar-${rows.indexOf(r)}`, class: `bar-row${selected === label ? ' selected' : ''}`,
-        'aria-pressed': String(selected === label), 'data-focus-after': focusAfter,
+        'aria-pressed': dataOf ? null : String(selected === label), 'data-focus-after': focusAfter, ...(dataOf ? dataOf(label) : {}),
         ...tip(fmt(r.total), `${label} (${unit})`), onclick: () => onSelect(label),
       }, inner)
       : h('div', { class: 'bar-row', role: 'listitem', tabindex: '0', ...tip(fmt(r.total), `${label} (${unit})`) }, inner);

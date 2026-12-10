@@ -5,7 +5,7 @@ It lets PTs, DHTs and Guidance staff open the workbook, choose which
 department sheets to include, confirm each sheet's header row, and explore
 concerns linked by pupil across departments.
 
-**Status:** Stage 6: release `1.0.0-pilot.4` is ready for a pilot with one department (changes from the first test run with real data, a clearer pupil profile, and the same easier reading across the whole dashboard). See [PLAN.md](PLAN.md) for the full plan.
+**Status:** Stage 6: release `1.0.0-pilot.5` is ready for a pilot (a PT overview for the DHT: which departments need support, with a page for each department and concern theme; simpler loading steps). See [PLAN.md](PLAN.md) for the full plan.
 
 **Documents:** [user guide](docs/USER_GUIDE.md) · [data-protection notes for the DPO](docs/DATA_PROTECTION.md) · [pilot and roll-out plan](docs/PILOT.md)
 
@@ -27,30 +27,37 @@ concerns linked by pupil across departments.
 1. Get `AttainmentDashboard.html` from a release (or build it: see below).
 2. Save it on the council device and double-click it to open it in your browser.
 3. Open the attainment-log workbook from your local or council drive (choose it, or drag it onto the page).
-4. Untick any sheets you don't need. Department sheets are found and ticked automatically;
-   instructions, lookup lists and class lists are left out. Use **Only my department** for one sheet.
-5. Continue, then check each sheet's **header row** (the highlighted row with the column headings).
-   Choose a different row if needed and fix any column in the drop-downs. Read the **data check**
-   for problems such as missing candidate numbers or unreadable dates. Names stay hidden unless you tick **Show names**.
+4. Untick any sheets you don't need. Only sheets named after the seven departments (Health & Wellbeing, Expressive Arts,
+   Humanities, Languages, Technologies, Science, Maths; close variants such as *Sciences* or *Mathematics* count) are ticked;
+   every other sheet (instructions, lookup lists, templates, copies) is left out but can be ticked by hand. The list is in
+   `src/ingest/departments.js`. Use **Only my department** for one sheet.
+5. Continue, then **Confirm all suggested rows** or **Confirm one at a time** (see each sheet's first rows with the header
+   row highlighted; click another row if it's wrong). Column mapping is optional, under *Advanced: check columns*.
+   Names stay hidden unless you tick **Show names**.
 6. Optionally **Save settings profile**. Next time, use **Load settings profile…** on the sheet screen
    to choose the same sheets and header rows in one step. The profile file holds sheet names,
    row numbers and column letters only: no pupil data.
-7. Continue to the **Ready** screen. Only rows with a candidate number are counted; template rows prepared for
-   teachers (names showing `#N/A`, empty drop-downs) are skipped. It shows how many pupils were found, how many have concerns in
-   more than one department, how many concerns await PT action, and any data-quality problems
-   (the same candidate number with different names, duplicate rows, dates outside the session).
-   Problems are listed by sheet and row number so you can fix them in the workbook.
+7. The **Ready** screen shows four headline numbers and a big **Open dashboard** button. Only rows with a candidate number
+   are counted; template rows prepared for teachers (names showing `#N/A`, empty drop-downs) are skipped. **Data quality**
+   (the same candidate number with different names, duplicate rows, dates outside the session) is folded away until opened,
+   listed by sheet and row number so you can fix it in the workbook.
 8. **Open dashboard.** Use the filters at the top (dates, department, subject, level, teacher,
    concern theme, previous concern); every view follows them. The tabs are:
-   - **Overview**: headline numbers, **departments at a glance** (concerns, pupils, awaiting PT action and the
-     longest wait) and **concern themes** (the typed Attainment Concern text grouped by keywords). Select a
-     department or theme to filter to it.
+   - **Overview**: headline numbers, then the DHT's PT overview. **Departments at a glance** has a card per
+     department with the signals that a PT may need support: follow-up backlog by wait (4+ weeks, 2–4 weeks,
+     under 2 weeks), volume compared with the other departments and over the last 4 weeks, escalation (referred to
+     Guidance, all supports exhausted, repeat concerns) and theme mix, with a ⚑ on anything that stands out.
+     **Concern themes** groups the typed Attainment Concern text by keywords. Select a department's or theme's
+     **name** to open its own page (backlog, trend, teachers, subjects, levels, themes, escalation, concern rows);
+     its **Filter** button narrows the whole dashboard to it instead.
    - **Pupils**: search by name or candidate number; show only pupils in several departments
      or with repeat concerns. Select a pupil to open their **profile**: every concern across
      all departments as a timeline, with both notes columns.
    - **Follow-up**: concerns still waiting for a PT action, oldest first.
    - **Departments & subjects**: breakdowns by subject, level, teacher and action, and a table
      of every concern row that you can search and sort.
+   - **Data check**: what was read from each sheet and anything to fix in the workbook (missing candidate
+     numbers, bad dates, name clashes, template rows skipped), by sheet and row number.
 9. Before sharing your screen or projecting, tick **Mask names** (initials only) and
    **Hide notes**.
 10. To print, use one of the **Print** buttons. Each shows a warning first and nothing prints
@@ -73,7 +80,7 @@ concerns linked by pupil across departments.
 - Press **Tab** on any screen to reach **Skip to main content**.
 - When a new screen opens, focus moves to its heading.
 - On the dashboard tabs, use the **arrow keys**, **Home** and **End**.
-- In a pupil profile, **Escape** or **Back** returns you to the pupil you opened.
+- In a pupil profile, teacher page, department page or theme page, **Escape** or **Back** returns you to where you opened it.
 - Every chart has a **Show as a table** view, and changes such as the number of concerns shown
   are read out by screen readers.
 
@@ -103,11 +110,11 @@ npm run release        # tests, then build the release into release/ (see below)
 
 ### Making a release
 
-1. Set the version: `npm version 1.0.0-pilot.4 --no-git-tag-version`, and commit.
+1. Set the version: `npm version 1.0.0-pilot.5 --no-git-tag-version`, and commit.
 2. `npm run release`. This runs every test, then builds `release/attainment-dashboard-v<version>/`
    (dashboard, user guide, data-protection notes, licences, release notes, `SHA256SUMS.txt`) and a zip.
    It refuses to build from uncommitted changes, and lists any contacts still to fill in under `docs/`.
-3. To publish it on GitHub, push a matching tag: `git tag v1.0.0-pilot.4 && git push origin v1.0.0-pilot.4`.
+3. To publish it on GitHub, push a matching tag: `git tag v1.0.0-pilot.5 && git push origin v1.0.0-pilot.5`.
    The release workflow tests, builds and attaches the files.
 
 The build is reproducible: the same commit always gives a dashboard with the same SHA-256.
@@ -121,7 +128,9 @@ npm run fake -- --out data/attainment_log_FAKE.xlsx --seed 7 --departments 4 --r
 This creates a workbook with the real column layout and made-up pupils. It includes:
 
 - a different header row on each sheet
-- extra non-department sheets (Instructions, Lookups, Class List)
+- department sheets named after the school's departments (some as variants: *Sciences*, *Mathematics*)
+- extra non-department sheets (Instructions, Lookups, Class List, and a blank Template that has the
+  full header row but must not be ticked)
 - edge cases: a leading-zero candidate number, a candidate number stored as a number,
   blank rows, stray spaces, a name mismatch, a date typed as text, and a duplicate row
 - a hidden sheet (Lookups), as real logs often have

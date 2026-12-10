@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import readExcelFile from 'read-excel-file/node';
 import { generateDataset, writeWorkbook, HEADERS } from '../../tools/make_fake_workbook.mjs';
+import { matchDepartment } from '../../src/ingest/departments.js';
 
 let dir;
 beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'attainment-test-')); });
@@ -33,6 +34,14 @@ describe('generateDataset', () => {
     }
   });
 
+  it('names the first seven sheets after the school\'s departments', () => {
+    const ds = generateDataset({ seed: 1, departments: 10, rowsPerSheet: 5 });
+    const named = ds.answerKey.departmentSheets.filter((s) => s.named).map((s) => s.name);
+    expect(named.map(matchDepartment)).toEqual(['Technologies', 'Health & Wellbeing', 'Languages', 'Science', 'Maths', 'Expressive Arts', 'Humanities']);
+    expect(ds.answerKey.departmentSheets.filter((s) => !s.named).map((s) => matchDepartment(s.name))).toEqual([null, null, null]);
+    expect(ds.answerKey.otherSheets).toEqual(['Instructions', 'Lookups', 'Class List', 'Template']);
+  });
+
   it('can omit extra sheets and edge cases', () => {
     const ds = generateDataset({ seed: 3, extraSheets: false, edgeCases: false });
     expect(ds.answerKey.otherSheets).toEqual([]);
@@ -59,10 +68,10 @@ describe('writeWorkbook round trip', () => {
       expect(body).toHaveLength(expected.rowCount);
     }
 
-    // Non-department sheets never contain the full header row.
+    // Non-department sheets never contain the full header row, except the blank template.
     for (const name of ds.answerKey.otherSheets) {
       const { data } = sheets.find((s) => s.sheet === name);
-      expect(data.some(isHeaderRow)).toBe(false);
+      expect(data.some(isHeaderRow)).toBe(name === 'Template');
     }
   });
 
